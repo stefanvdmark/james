@@ -1,0 +1,63 @@
+# James onboard (read-only v0.1) for the boat's own computer, e.g. a Raspberry Pi 5
+# with OpenPlotter/Signal K and Home Assistant. It does not modify those installations.
+#
+#   mkdir -p deploy/onboard/config
+#   cp deploy/onboard/vessel.example.json  deploy/onboard/config/vessel.json
+#   cp deploy/onboard/mapping.example.json deploy/onboard/config/mapping.json
+#   docker compose -f deploy/onboard/compose.yaml --env-file deploy/onboard/onboard.env up -d
+name: james-onboard
+
+services:
+  james:
+    image: ${JAMES_IMAGE:-ghcr.io/stefanvdmark/james}:${JAMES_TAG:?Set JAMES_TAG to an explicit release tag such as v0.1.0}
+    container_name: james-onboard
+    restart: unless-stopped
+    init: true
+    environment:
+      JAMES_MODE: onboard
+      JAMES_LOG_LEVEL: ${JAMES_LOG_LEVEL:-info}
+      JAMES_ONBOARD_PASSWORD_HASH: ${JAMES_ONBOARD_PASSWORD_HASH:?Generate with the hash-password CLI command}
+      JAMES_VESSEL_PROFILE_FILE: /config/vessel.json
+      JAMES_MAPPING_FILE: /config/mapping.json
+      JAMES_SIGNALK_URL: ${JAMES_SIGNALK_URL:-http://host.docker.internal:3000}
+      JAMES_SIGNALK_TOKEN: ${JAMES_SIGNALK_TOKEN:-}
+      JAMES_HA_URL: ${JAMES_HA_URL:-http://host.docker.internal:8123}
+      JAMES_HA_TOKEN: ${JAMES_HA_TOKEN:-}
+      JAMES_OPENCPN_URL: ${JAMES_OPENCPN_URL:-}
+      JAMES_COOKIE_SECURE: ${JAMES_COOKIE_SECURE:-auto}
+      JAMES_EVENT_RETENTION_DAYS: ${JAMES_EVENT_RETENTION_DAYS:-30}
+      # Optional AI (needs internet; everything else works offline)
+      JAMES_AI_ENABLED: ${JAMES_AI_ENABLED:-false}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      # Reachable on the boat's local network. Do not port-forward this to the internet.
+      - "${JAMES_BIND:-0.0.0.0}:${JAMES_HOST_PORT:-8090}:8080"
+    volumes:
+      - james-onboard-data:/data
+      - ${JAMES_CONFIG_DIR:-./config}:/config:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 384m
+    pids_limit: 128
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+volumes:
+  james-onboard-data:
+    name: james-onboard-data

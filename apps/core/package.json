@@ -1,0 +1,28 @@
+{
+  "name": "@james/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/server.ts",
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "better-sqlite3": "13.2.0"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "1.16.0",
+    "@fastify/cookie": "11.1.5",
+    "@fastify/static": "11.0.0",
+    "@fastify/websocket": "11.3.8",
+    "@james/shared": "workspace:*",
+    "@types/better-sqlite3": "7.6.13",
+    "@types/ws": "8.18.2",
+    "esbuild": "0.28.2",
+    "fastify": "5.12.8",
+    "tsx": "4.23.15",
+    "ws": "8.23.1",
+    "zod": "4.6.7"
+  }
+}

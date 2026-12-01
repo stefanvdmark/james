@@ -1,0 +1,32 @@
+{
+  "id": "sensor-connection-lost",
+  "title": "Sensor connection lost",
+  "summary": "The wireless fridge sensor stops reporting while everything else keeps working.",
+  "setting": "Berthed in a marina on a sunny morning. Everything is healthy until the fridge sensor goes quiet.",
+  "startHourLocal": 10,
+  "baseline": {
+    "shoreConnected": true,
+    "soc": 0.97,
+    "freshLevel": 0.9,
+    "wasteLevel": 0.1,
+    "fridgeC": 3.9,
+    "cabinC": 18.2,
+    "solarPeakW": 230,
+    "lightsW": 0,
+    "windMs": 3.1,
+    "depthM": 3.4,
+    "anchor": null,
+    "waterUseLPerHour": 3
+  },
+  "guide": [
+    "All sensors are reporting. Open System health to see each source.",
+    "Press “Disconnect fridge sensor”. The app stays connected, but that sensor stops updating.",
+    "After the threshold the reading turns stale. Use “Skip ahead 1 min” if you don't want to wait, then restore the sensor."
+  ],
+  "suggestedQuestions": [
+    "Why is this sensor reading unavailable?",
+    "What needs my attention?",
+    "Is the fridge still cold?"
+  ],
+  "actions": ["disconnect_fridge_sensor", "restore_fridge_sensor"]
+}

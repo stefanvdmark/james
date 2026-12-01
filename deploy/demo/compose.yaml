@@ -1,0 +1,71 @@
+# James public demo + landing page + waiting list.
+#
+# Uses a prebuilt image. Fetching this file from Git (e.g. a Portainer Git stack) does NOT
+# build or publish the image — the image tag below must already exist in the registry
+# (see docs/operations.md "Building and publishing images"), or be built locally first.
+#
+#   docker compose -f deploy/demo/compose.yaml --env-file deploy/demo/demo.env config
+name: james-demo
+
+services:
+  james:
+    image: ${JAMES_IMAGE:-ghcr.io/stefanvdmark/james}:${JAMES_TAG:?Set JAMES_TAG to an explicit release tag such as v0.1.0}
+    container_name: james-demo
+    restart: unless-stopped
+    init: true
+    environment:
+      JAMES_MODE: demo
+      JAMES_LOG_LEVEL: ${JAMES_LOG_LEVEL:-info}
+      JAMES_PUBLIC_ORIGIN: ${JAMES_PUBLIC_ORIGIN:-https://meetjames.rumbline.eu}
+      # Number of reverse-proxy hops in front of James (for client IPs in rate limits).
+      JAMES_TRUST_PROXY: ${JAMES_TRUST_PROXY:-1}
+      JAMES_COOKIE_SECURE: ${JAMES_COOKIE_SECURE:-auto}
+      JAMES_OPERATOR_NAME: ${JAMES_OPERATOR_NAME:-}
+      JAMES_CONTACT_EMAIL: ${JAMES_CONTACT_EMAIL:-}
+      # Demo session limits
+      JAMES_DEMO_MAX_SESSIONS: ${JAMES_DEMO_MAX_SESSIONS:-200}
+      JAMES_DEMO_IDLE_MINUTES: ${JAMES_DEMO_IDLE_MINUTES:-30}
+      JAMES_DEMO_SESSIONS_PER_IP_PER_HOUR: ${JAMES_DEMO_SESSIONS_PER_IP_PER_HOUR:-30}
+      # Waiting list
+      JAMES_WAITLIST_ENABLED: ${JAMES_WAITLIST_ENABLED:-true}
+      # Optional AI assistant (the demo is fully usable without it)
+      JAMES_AI_ENABLED: ${JAMES_AI_ENABLED:-true}
+      JAMES_AI_PROVIDER: ${JAMES_AI_PROVIDER:-anthropic}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      JAMES_AI_MODEL: ${JAMES_AI_MODEL:-claude-opus-5-5}
+      JAMES_AI_EFFORT: ${JAMES_AI_EFFORT:-low}
+      JAMES_AI_DAILY_CAP: ${JAMES_AI_DAILY_CAP:-300}
+      JAMES_AI_SESSION_LIMIT_PER_HOUR: ${JAMES_AI_SESSION_LIMIT_PER_HOUR:-12}
+      JAMES_AI_IP_LIMIT_PER_HOUR: ${JAMES_AI_IP_LIMIT_PER_HOUR:-30}
+      JAMES_AI_MAX_CONCURRENCY: ${JAMES_AI_MAX_CONCURRENCY:-3}
+      JAMES_AI_TIMEOUT_MS: ${JAMES_AI_TIMEOUT_MS:-25000}
+    ports:
+      # Bound to localhost by default: publish through the existing reverse proxy.
+      - "${JAMES_BIND:-127.0.0.1}:${JAMES_HOST_PORT:-8081}:8080"
+    volumes:
+      - james-demo-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+volumes:
+  james-demo-data:
+    name: james-demo-data
