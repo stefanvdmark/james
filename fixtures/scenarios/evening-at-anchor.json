@@ -1,0 +1,32 @@
+{
+  "id": "evening-at-anchor",
+  "title": "Evening at anchor",
+  "summary": "Saltwind lies at anchor after sunset with the anchor watch active, running on batteries.",
+  "setting": "At anchor in a sheltered bay after sunset. No shore power, no solar. Anchor watch radius 40 m.",
+  "startHourLocal": 21,
+  "baseline": {
+    "shoreConnected": false,
+    "soc": 0.68,
+    "freshLevel": 0.55,
+    "wasteLevel": 0.41,
+    "fridgeC": 4.6,
+    "cabinC": 21.0,
+    "solarPeakW": 0,
+    "lightsW": 22,
+    "windMs": 6.5,
+    "depthM": 5.8,
+    "anchor": { "maxRadiusM": 40, "baseRadiusM": 17 },
+    "waterUseLPerHour": 9
+  },
+  "guide": [
+    "The anchor watch is active and the boat is running on batteries.",
+    "Check Energy for consumption and the time-to-reserve estimate with its assumptions.",
+    "Press “Simulate anchor drag” to generate a clearly simulated anchor alarm, then inspect the event."
+  ],
+  "suggestedQuestions": [
+    "What needs my attention?",
+    "How much water did we use this evening?",
+    "What does the anchor alarm mean?"
+  ],
+  "actions": ["simulate_anchor_drag", "reset_anchor"]
+}

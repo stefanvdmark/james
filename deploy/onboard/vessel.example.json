@@ -1,0 +1,15 @@
+{
+  "id": "my-boat",
+  "name": "My boat",
+  "type": "Sailing yacht",
+  "lengthM": 11,
+  "fictional": false,
+  "description": "Edit this file to describe your boat. James uses it for capacities in estimates and to give the assistant context.",
+  "battery": { "chemistry": "LiFePO4", "nominalVoltage": 12.8, "capacityAh": 300, "reserveSoc": 0.2 },
+  "water": { "freshCapacityL": 250, "wasteCapacityL": 60 },
+  "solar": { "ratedW": 300 },
+  "charger": { "ratedA": 30 },
+  "equipment": [
+    { "id": "onboard-computer", "name": "Onboard computer", "category": "computing", "detail": "Raspberry Pi 5 with Signal K, Home Assistant, Mosquitto and Zigbee2MQTT." }
+  ]
+}

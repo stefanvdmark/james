@@ -1,0 +1,29 @@
+{
+  "$comment": "Example mapping for the onboard reference system (Signal K + Home Assistant). Adjust paths and entity ids to your boat, then validate with: node apps/core/dist/cli.mjs check-mapping /config/mapping.json. Each measurement has exactly one authoritative source. Entities that only mirror Signal K data in Home Assistant are listed under homeassistant.mirrors and ignored, so the same change never creates two events.",
+  "signalk": {
+    "measurements": {
+      "energy.battery.house.soc": { "path": "electrical.batteries.house.capacity.stateOfCharge", "staleAfterSec": 60 },
+      "energy.battery.house.voltage": { "path": "electrical.batteries.house.voltage", "staleAfterSec": 60 },
+      "energy.battery.house.current": { "path": "electrical.batteries.house.current", "staleAfterSec": 60 },
+      "energy.shore.connected": { "path": "electrical.ac.shore.connected", "transform": "boolean", "staleAfterSec": 300 },
+      "energy.shore.power": { "path": "electrical.ac.shore.power", "staleAfterSec": 120 },
+      "energy.charger.power": { "path": "electrical.chargers.main.power", "staleAfterSec": 120 },
+      "energy.solar.power": { "path": "electrical.solar.main.panelPower", "staleAfterSec": 120 },
+      "energy.dc.loads.power": { "path": "electrical.loads.dc.power", "staleAfterSec": 120 },
+      "water.fresh.level": { "path": "tanks.freshWater.0.currentLevel", "staleAfterSec": 600 },
+      "water.waste.level": { "path": "tanks.blackWater.0.currentLevel", "staleAfterSec": 600 },
+      "environment.wind.speedApparent": { "path": "environment.wind.speedApparent", "staleAfterSec": 30 },
+      "environment.depth.belowTransducer": { "path": "environment.depth.belowTransducer", "staleAfterSec": 30 },
+      "navigation.anchor.maxRadius": { "path": "navigation.anchor.maxRadius", "staleAfterSec": 600 },
+      "navigation.anchor.currentRadius": { "path": "navigation.anchor.currentRadius", "staleAfterSec": 60 }
+    },
+    "notifications": ["notifications.navigation.anchor"]
+  },
+  "homeassistant": {
+    "measurements": {
+      "environment.fridge.temperature": { "entityId": "sensor.fridge_temperature", "transform": "celsiusToKelvin", "staleAfterSec": 3600 },
+      "environment.cabin.temperature": { "entityId": "sensor.saloon_temperature", "transform": "celsiusToKelvin", "staleAfterSec": 3600 }
+    },
+    "mirrors": ["sensor.signalk_house_battery_soc", "sensor.signalk_fresh_water_level"]
+  }
+}

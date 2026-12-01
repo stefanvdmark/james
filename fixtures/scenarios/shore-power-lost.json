@@ -1,0 +1,32 @@
+{
+  "id": "shore-power-lost",
+  "title": "Shore power lost",
+  "summary": "Saltwind is berthed and charging from shore power. Then the shore supply disappears.",
+  "setting": "Berthed in a marina on an overcast afternoon. Shore power connected, batteries charging.",
+  "startHourLocal": 15,
+  "baseline": {
+    "shoreConnected": true,
+    "soc": 0.86,
+    "freshLevel": 0.72,
+    "wasteLevel": 0.22,
+    "fridgeC": 4.2,
+    "cabinC": 19.5,
+    "solarPeakW": 30,
+    "lightsW": 38,
+    "windMs": 4.2,
+    "depthM": 3.4,
+    "anchor": null,
+    "waterUseLPerHour": 4
+  },
+  "guide": [
+    "Look at the overview: shore power is connected and the battery is charging.",
+    "Press “Disconnect shore power”. Watch the power flow change and a new event appear.",
+    "Ask James what changed when shore power disappeared."
+  ],
+  "suggestedQuestions": [
+    "What changed when shore power disappeared?",
+    "What needs my attention?",
+    "How long will the battery last?"
+  ],
+  "actions": ["disconnect_shore", "restore_shore"]
+}

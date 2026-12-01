@@ -1,0 +1,32 @@
+{
+  "id": "demo-saltwind",
+  "name": "Saltwind",
+  "type": "11.6 m cruising sailing yacht",
+  "lengthM": 11.6,
+  "fictional": true,
+  "description": "Saltwind is a fictional demo boat. Every reading, event and document shown for Saltwind is simulated by James for demonstration purposes.",
+  "battery": {
+    "chemistry": "LiFePO4",
+    "nominalVoltage": 12.8,
+    "capacityAh": 400,
+    "reserveSoc": 0.2
+  },
+  "water": {
+    "freshCapacityL": 300,
+    "wasteCapacityL": 70
+  },
+  "solar": { "ratedW": 380 },
+  "charger": { "ratedA": 40 },
+  "equipment": [
+    { "id": "house-bank", "name": "House battery bank", "category": "energy", "detail": "2 × 200 Ah LiFePO4, 12.8 V nominal, with a battery monitor (shunt)." },
+    { "id": "shore-charger", "name": "Shore power charger", "category": "energy", "detail": "40 A battery charger fed from the 230 V shore inlet." },
+    { "id": "solar", "name": "Solar array", "category": "energy", "detail": "2 × 190 W panels on the bimini with an MPPT charge controller." },
+    { "id": "fresh-tank", "name": "Fresh water tank", "category": "water", "detail": "300 L tank with a level sender and a 12 V pressure pump." },
+    { "id": "holding-tank", "name": "Holding tank", "category": "water", "detail": "70 L black water tank with a level sender." },
+    { "id": "fridge", "name": "Fridge", "category": "environment", "detail": "12 V compressor fridge with a wireless Zigbee temperature sensor inside." },
+    { "id": "cabin-sensor", "name": "Cabin climate sensor", "category": "environment", "detail": "Wireless Zigbee temperature sensor in the saloon." },
+    { "id": "instruments", "name": "Navigation instruments", "category": "navigation", "detail": "Wind and depth instruments on the NMEA network." },
+    { "id": "anchor-watch", "name": "Anchor watch", "category": "navigation", "detail": "Anchor alarm plugin running in the boat's Signal K server." },
+    { "id": "onboard-computer", "name": "Onboard computer", "category": "computing", "detail": "Small onboard computer running Signal K, Home Assistant and James." }
+  ]
+}
