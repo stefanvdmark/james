@@ -1,5 +1,12 @@
-import { useRef, useState, type FormEvent } from "react";
-import { WAITLIST_CONSENT_TEXT, WAITLIST_CONSENT_VERSION, WAITLIST_PILOT_TEXT, isValidEmail } from "@james/shared";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  WAITLIST_CONSENT_TEXT,
+  WAITLIST_CONSENT_VERSION,
+  WAITLIST_PILOT_TEXT,
+  WAITLIST_PRIVACY_SHORT,
+  isValidEmail,
+  type PublicConfig,
+} from "@james/shared";
 
 type State = { kind: "idle" } | { kind: "submitting" } | { kind: "success" } | { kind: "error"; message: string; field: string | null };
 
@@ -23,6 +30,14 @@ export function Waitlist() {
   const emailRef = useRef<HTMLInputElement>(null);
   const consentRef = useRef<HTMLInputElement>(null);
   const successRef = useRef<HTMLDivElement>(null);
+  // Whether new signups receive a confirmation e-mail (server setting), for truthful copy.
+  const [confirmationEmail, setConfirmationEmail] = useState<boolean | null>(null);
+  useEffect(() => {
+    fetch("/api/v1/config")
+      .then((r) => r.json() as Promise<PublicConfig>)
+      .then((c) => setConfirmationEmail(c.newsletter?.confirmationEmail ?? false))
+      .catch(() => setConfirmationEmail(null));
+  }, []);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -74,11 +89,20 @@ export function Waitlist() {
   if (state.kind === "success") {
     return (
       <div className="s-success" ref={successRef} tabIndex={-1} role="status">
-        <h3>You're on the waiting list</h3>
-        <p>
-          Thank you. Your email address has been saved. We don't send an automatic confirmation email — we'll write when there's real news
-          about James{pilot ? ", and we may contact you about the pilot" : ""}.
-        </p>
+        <h3>{confirmationEmail ? "Please check your inbox" : "You're on the waiting list"}</h3>
+        {confirmationEmail ? (
+          <p>
+            Thank you — your signup is saved. If this address is new to our list, you'll receive an email from our email service asking you to
+            confirm it. Updates start only after you confirm{pilot ? "; we may contact you about the pilot" : ""}.
+          </p>
+        ) : confirmationEmail === false ? (
+          <p>
+            Thank you. Your email address has been saved. We don't send an automatic confirmation email — we'll write when there's real news
+            about James{pilot ? ", and we may contact you about the pilot" : ""}.
+          </p>
+        ) : (
+          <p>Thank you. Your signup has been saved{pilot ? ", and we may contact you about the pilot" : ""}.</p>
+        )}
       </div>
     );
   }
@@ -155,8 +179,7 @@ export function Waitlist() {
         {state.kind === "submitting" ? "Joining…" : "Join the waiting list"}
       </button>
       <p className="s-fine" id="s-form-privacy">
-        We store only what you enter here, to send you updates about James. No tracking, no marketing platforms. Read the{" "}
-        <a href="/privacy/">privacy notice</a>.
+        {WAITLIST_PRIVACY_SHORT} Read the <a href="/privacy/">privacy notice</a>.
       </p>
     </form>
   );

@@ -44,6 +44,7 @@ jobs:
         run: |
           docker compose -f deploy/demo/compose.yaml --env-file deploy/demo/demo.env.example config -q
           docker compose -f deploy/onboard/compose.yaml --env-file deploy/onboard/onboard.env.example config -q
+          docker compose -f deploy/cms/compose.yaml --env-file deploy/cms/local.env.example config -q
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
@@ -58,5 +59,9 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/api/v1/health/ready && break; sleep 1; done
           curl -fsS http://127.0.0.1:8080/ > /dev/null
           curl -fsS http://127.0.0.1:8080/demo/ > /dev/null
+          curl -fsS http://127.0.0.1:8080/our-story | grep -q "Stefan van der Mark"
+          curl -fsS http://127.0.0.1:8080/roadmap > /dev/null
+          curl -fsS http://127.0.0.1:8080/blog > /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/blog/unknown-article)" = "404"
           docker stop -t 15 james
           test "$(docker inspect -f '{{.State.ExitCode}}' james)" = "0"

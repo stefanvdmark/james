@@ -251,6 +251,11 @@ export const PublicConfigSchema = z.object({
   /** Operator details for the privacy notice; null until the operator configures them. */
   operator: z.object({ name: z.string().nullable(), contactEmail: z.string().nullable() }),
   openCpnUrl: z.string().nullable(),
+  /** Waiting-list e-mail behaviour, for truthful form copy. Never includes provider settings. */
+  newsletter: z.object({
+    /** True when new signups are asked to confirm their address by e-mail (Brevo double opt-in). */
+    confirmationEmail: z.boolean(),
+  }),
   demo: z
     .object({
       scenarios: z.array(ScenarioSummarySchema),
@@ -324,8 +329,27 @@ export type LocalSummary = z.infer<typeof LocalSummarySchema>;
 // Waiting list
 // ---------------------------------------------------------------------------
 
-/** Bump when the consent wording below changes; stored with every signup. */
-export const WAITLIST_CONSENT_VERSION = "2026-12-01.v1";
+/**
+ * Bump when the consent wording or the privacy text shown with the form changes; stored
+ * with every signup.
+ *
+ * History:
+ * - 2026-12-01.v1 — form said "no marketing platforms"; addresses stay on our own server.
+ * - 2026-12-02.v2 — form and privacy notice disclose that James e-mails are sent through
+ *   the e-mail service Brevo (with a confirmation e-mail when double opt-in is enabled).
+ */
+export const WAITLIST_CONSENT_VERSION = "2026-12-02.v2";
+
+/**
+ * Consent versions whose form/privacy text told people their address may be passed to the
+ * e-mail service. Only these are eligible for `newsletter-backfill` by default; v1 signups
+ * were told the opposite and need a deliberate operator decision (see docs/brevo-setup.md).
+ */
+export const EMAIL_SERVICE_DISCLOSED_CONSENT_VERSIONS: readonly string[] = ["2026-12-02.v2"];
+
+/** Shown under the waiting-list form (all modes). */
+export const WAITLIST_PRIVACY_SHORT =
+  "We store what you enter on our own server. Emails about James are sent through Brevo, our email service provider. No tracking, no advertising.";
 export const WAITLIST_CONSENT_TEXT =
   "Yes, email me occasional updates about James, including when it becomes available. I can unsubscribe at any time.";
 export const WAITLIST_PILOT_TEXT =

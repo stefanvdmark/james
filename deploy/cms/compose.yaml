@@ -1,0 +1,92 @@
+# Isolated journal CMS for the James website: Ghost (MIT) + MySQL.
+#
+# Separate stack, separate volumes, separate credentials. It is NOT part of the onboard
+# deployment: the boat never runs or needs this. James reads published articles through
+# Ghost's read-only Content API (JAMES_CMS_URL + JAMES_CMS_CONTENT_API_KEY in the James stack).
+#
+#   docker compose -f deploy/cms/compose.yaml --env-file deploy/cms/cms.env config
+name: james-cms
+
+services:
+  ghost:
+    image: ghost:${GHOST_TAG:-6.80.0-alpine}
+    container_name: james-cms-ghost
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Public address of the CMS (editors sign in at <url>/ghost/). Image URLs use it too.
+      url: ${GHOST_URL:?Set GHOST_URL, e.g. https://journal-admin.example.org}
+      NODE_ENV: production
+      # IPv4 listen address (Ghost's default "::" fails on hosts without IPv6).
+      server__host: "0.0.0.0"
+      database__client: mysql
+      database__connection__host: db
+      database__connection__user: ghost
+      database__connection__password: ${GHOST_DB_PASSWORD:?Set GHOST_DB_PASSWORD}
+      database__connection__database: ghost
+      # Staff invites and password resets need outgoing mail; see docs/cms-decision.md.
+      mail__transport: ${GHOST_MAIL_TRANSPORT:-Direct}
+      mail__options__service: ${GHOST_MAIL_SERVICE:-}
+      mail__options__host: ${GHOST_MAIL_HOST:-}
+      mail__options__port: ${GHOST_MAIL_PORT:-}
+      mail__options__auth__user: ${GHOST_MAIL_USER:-}
+      mail__options__auth__pass: ${GHOST_MAIL_PASSWORD:-}
+      mail__from: ${GHOST_MAIL_FROM:-}
+      # Ghost e-mails a code when staff sign in from a new device. Keep this on in production
+      # (requires working mail); local development without mail may set it to false.
+      security__staffDeviceVerification: ${GHOST_STAFF_DEVICE_VERIFICATION:-true}
+      # No phone-home or third-party lookups.
+      privacy__useUpdateCheck: "false"
+      privacy__useGravatar: "false"
+      privacy__useRpcPing: "false"
+    ports:
+      # Localhost only: publish through the existing reverse proxy.
+      - "${GHOST_BIND:-127.0.0.1}:${GHOST_HOST_PORT:-2368}:2368"
+    volumes:
+      - james-cms-content:/var/lib/ghost/content
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  db:
+    image: mysql:${MYSQL_TAG:-8.4.13}
+    container_name: james-cms-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ghost
+      MYSQL_USER: ghost
+      MYSQL_PASSWORD: ${GHOST_DB_PASSWORD:?Set GHOST_DB_PASSWORD}
+    volumes:
+      - james-cms-db:/var/lib/mysql
+    # No published port: only Ghost on this stack's network reaches the database.
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+      retries: 10
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  james-cms-content:
+    name: james-cms-content
+  james-cms-db:
+    name: james-cms-db

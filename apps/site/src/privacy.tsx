@@ -2,7 +2,7 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { WAITLIST_CONSENT_TEXT, WAITLIST_CONSENT_VERSION, WAITLIST_PILOT_TEXT, type PublicConfig } from "@james/shared";
 import "./site.css";
-import { Footer, Logo } from "./chrome";
+import { Footer, SiteHeader } from "./chrome";
 
 /**
  * Privacy notice. The wording is editable; operator name and contact address come
@@ -11,25 +11,21 @@ import { Footer, Logo } from "./chrome";
  */
 function Privacy() {
   const [operator, setOperator] = useState<PublicConfig["operator"] | null>(null);
+  const [confirmationEmail, setConfirmationEmail] = useState(false);
   useEffect(() => {
     fetch("/api/v1/config")
       .then((r) => r.json() as Promise<PublicConfig>)
-      .then((c) => setOperator(c.operator))
+      .then((c) => {
+        setOperator(c.operator);
+        setConfirmationEmail(c.newsletter?.confirmationEmail ?? false);
+      })
       .catch(() => setOperator({ name: null, contactEmail: null }));
   }, []);
   const who = operator?.name ?? "Rumbline (operator details to be published before launch)";
   const contact = operator?.contactEmail;
   return (
     <>
-      <header className="s-nav">
-        <Logo />
-        <nav aria-label="Main">
-          <a href="/">Home</a>
-          <a href="/demo/" className="s-btn s-btn-ghost-light">
-            Explore the demo
-          </a>
-        </nav>
-      </header>
+      <SiteHeader current="privacy" />
       <main id="main" className="s-section">
         <article className="s-wrap s-narrow s-prose">
           <h1>Privacy notice</h1>
@@ -60,8 +56,22 @@ function Privacy() {
           <p>Optional: “{WAITLIST_PILOT_TEXT}”</p>
           <p>
             We use this only to send occasional updates about James and, if you asked, to contact you about the pilot. We don't sell it, don't
-            send it to marketing or advertising platforms, and don't use it to train AI models. It is stored in a database on our own server. We
-            don't send an automatic confirmation email.
+            use it for advertising and don't use it to train AI models. Your signup is stored in a database on our own server.
+          </p>
+
+          <h2>Email service provider</h2>
+          <p>
+            Emails about James are sent through <strong>Brevo</strong>, our email service provider. To send them, your email
+            address is added to a James list in our Brevo account, together with only those optional details we have configured to pass on (for
+            example whether you're interested in the pilot). Brevo processes this on our behalf; see Brevo's own privacy policy for how it
+            handles data.
+          </p>
+          <p>
+            {confirmationEmail
+              ? "When you sign up, Brevo sends you an email asking you to confirm your address. You are added to the James list only after you confirm. If you don't confirm, you won't receive updates."
+              : "At the moment we don't send an automatic confirmation email. If we start asking new subscribers to confirm their address, this notice will say so."}{" "}
+            Every email contains a link to unsubscribe. Unsubscribing in Brevo, or being on Brevo's block list, is always respected: James never
+            subscribes you again automatically.
           </p>
           <p>
             You can ask us at any time to remove your details or to stop sending updates
@@ -71,7 +81,12 @@ function Privacy() {
                 by writing to <a href={`mailto:${contact}`}>{contact}</a>
               </>
             ) : null}
-            . We keep waiting list details until James launches or until you ask us to delete them, whichever comes first.
+            . We then delete your signup from our server and remove you from the James list in Brevo. We keep waiting list details until James
+            launches or until you ask us to delete them, whichever comes first.
+          </p>
+          <p className="s-fine">
+            People who joined before {WAITLIST_CONSENT_VERSION.slice(0, 10)} signed up under an earlier notice that said addresses would stay on
+            our own server. Their addresses are not passed to Brevo without a separate decision and, where required, their permission.
           </p>
 
           <h2>Public demo</h2>

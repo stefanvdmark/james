@@ -1,8 +1,12 @@
 {
   "name": "@james/site",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./pages": "./src/pages/content.tsx",
+    "./chrome": "./src/chrome.tsx"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

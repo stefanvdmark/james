@@ -25,7 +25,8 @@ export function cookieSecure(req: FastifyRequest, config: Config): boolean {
   return config.cookieSecure;
 }
 
-export function securityHeaders(req: FastifyRequest, reply: FastifyReply): void {
+/** `imgOrigins`: extra origins for images (the journal CMS media host). */
+export function securityHeaders(req: FastifyRequest, reply: FastifyReply, imgOrigins: string[] = []): void {
   const wsSelf = `${req.protocol === "https" ? "wss" : "ws"}://${req.host}`;
   reply.header(
     "Content-Security-Policy",
@@ -33,7 +34,7 @@ export function securityHeaders(req: FastifyRequest, reply: FastifyReply): void 
       "default-src 'self'",
       "script-src 'self'",
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data:",
+      ["img-src 'self' data:", ...imgOrigins].join(" "),
       "font-src 'self'",
       `connect-src 'self' ${wsSelf}`,
       "frame-ancestors 'none'",

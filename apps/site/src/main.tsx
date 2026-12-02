@@ -1,22 +1,30 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import type { StateSnapshot } from "@james/shared";
+import type { LatestArticlesResponse, PublicRoadmap, StateSnapshot } from "@james/shared";
 import { ProductPreview } from "@james/dashboard/preview";
 import "@james/dashboard/styles.css";
 import "./site.css";
-import { availableNow, benefits, faq, hero, inTesting, localFirst, planned, status } from "./content";
+import { faq, hero, localFirst, pillars, status, storyTeaser, type PillarIcon } from "./content";
 import { Waitlist } from "./Waitlist";
-import { Footer, Logo } from "./chrome";
+import { Footer, SiteHeader, formatDate } from "./chrome";
+import { ArticleGrid, RoadmapPreview, StatusTag } from "./pages/content";
 
-function BenefitIcon({ name }: { name: "bolt" | "alert" | "chat" }) {
+function PillarIconSvg({ name }: { name: PillarIcon }) {
   const d = {
-    bolt: <path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z" />,
-    alert: (
+    compass: (
       <>
-        <path d="M12 3.5l9.5 16.5h-19z" />
-        <path d="M12 10v4.5M12 17.4v.1" />
+        <circle cx="12" cy="12" r="9" />
+        <path d="M15.5 8.5l-2 5-5 2 2-5z" />
       </>
     ),
+    anchor: (
+      <>
+        <circle cx="12" cy="5" r="2" />
+        <path d="M12 7v13M8 11h8M5 14c0 3.5 3 6 7 6s7-2.5 7-6" />
+      </>
+    ),
+    bolt: <path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z" />,
+    signal: <path d="M4 18h.01M8 18v-4M12 18v-8M16 18V7M20 18V4" />,
     chat: <path d="M4 5h16v11H9l-5 4z" />,
   }[name];
   return (
@@ -26,15 +34,24 @@ function BenefitIcon({ name }: { name: "bolt" | "alert" | "chat" }) {
   );
 }
 
-function Preview() {
-  const [snap, setSnap] = useState<StateSnapshot | null>(null);
+function useJson<T>(url: string): { data: T | null; failed: boolean } {
+  const [data, setData] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    fetch("/api/v1/demo/preview")
-      .then((r) => (r.ok ? (r.json() as Promise<StateSnapshot>) : Promise.reject(new Error(String(r.status)))))
-      .then(setSnap)
-      .catch(() => setFailed(true));
-  }, []);
+    let alive = true;
+    fetch(url)
+      .then((r) => (r.ok ? (r.json() as Promise<T>) : Promise.reject(new Error(String(r.status)))))
+      .then((d) => alive && setData(d))
+      .catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [url]);
+  return { data, failed };
+}
+
+function Preview() {
+  const { data: snap, failed } = useJson<StateSnapshot>("/api/v1/demo/preview");
   return (
     <figure className="s-preview">
       <div className="s-preview-bar" aria-hidden="true">
@@ -61,22 +78,68 @@ function Preview() {
   );
 }
 
+function RoadmapTeaser() {
+  const { data, failed } = useJson<PublicRoadmap>("/api/v1/content/roadmap");
+  return (
+    <div className="s-card s-teaser">
+      <p className="s-kicker s-kicker-light">Roadmap</p>
+      <h2 id="roadmap-title">What's ready, and what comes next</h2>
+      {data ? (
+        <>
+          <RoadmapPreview roadmap={data} limit={6} />
+          <p className="s-fine">
+            Last reviewed {formatDate(data.lastReviewed)}. The order may change with testing and owner feedback.
+          </p>
+        </>
+      ) : failed ? (
+        <p>The roadmap preview couldn't load.</p>
+      ) : (
+        <p role="status">Loading…</p>
+      )}
+      <p>
+        <a className="s-link-arrow" href="/roadmap">
+          See the full roadmap
+        </a>
+      </p>
+    </div>
+  );
+}
+
+function LatestJournal() {
+  const { data, failed } = useJson<LatestArticlesResponse>("/api/v1/content/articles?limit=3");
+  const articles = data?.articles ?? [];
+  return (
+    <section className="s-section" aria-labelledby="journal-title">
+      <div className="s-wrap">
+        <div className="s-section-head">
+          <h2 id="journal-title">From the journal</h2>
+          <a className="s-link-arrow" href="/blog">
+            All articles
+          </a>
+        </div>
+        {articles.length > 0 ? (
+          <ArticleGrid articles={articles} />
+        ) : data || failed ? (
+          <p className="s-muted">
+            {data?.status === "unavailable" || failed
+              ? "The journal couldn't be loaded right now."
+              : "The first articles — about working without internet, anchor watch and managing energy on board — are being written."}{" "}
+            <a href="/blog">Visit the journal</a>.
+          </p>
+        ) : (
+          <p className="s-muted" role="status">
+            Loading…
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function Landing() {
   return (
     <>
-      <a href="#main" className="s-skip">
-        Skip to content
-      </a>
-      <header className="s-nav">
-        <Logo />
-        <nav aria-label="Main">
-          <a href="#how">How it works</a>
-          <a href="#faq">FAQ</a>
-          <a href="/demo/" className="s-btn s-btn-ghost-light">
-            Explore the demo
-          </a>
-        </nav>
-      </header>
+      <SiteHeader current="home" />
       <main id="main">
         <section className="s-hero">
           <div className="s-wrap s-hero-grid">
@@ -99,24 +162,40 @@ function Landing() {
           </div>
         </section>
 
-        <section className="s-section" aria-labelledby="benefits-title">
+        <section className="s-section" id="how" aria-labelledby="pillars-title">
           <div className="s-wrap">
-            <h2 id="benefits-title">What James does for you</h2>
-            <div className="s-cards">
-              {benefits.map((b) => (
-                <article key={b.title} className="s-card">
-                  <div className="s-card-icon">
-                    <BenefitIcon name={b.icon} />
-                  </div>
-                  <h3>{b.title}</h3>
-                  <p>{b.body}</p>
-                </article>
-              ))}
+            <div className="s-narrow s-intro">
+              <h2 id="pillars-title">One onboard experience</h2>
+              <p>
+                James brings together what you normally check in separate places. Each part is labelled with what you can see today and what is
+                still to come.
+              </p>
             </div>
+            <ol className="s-pillars">
+              {pillars.map((p) => (
+                <li key={p.id} className="s-pillar" id={`pillar-${p.id}`}>
+                  <div className="s-card-icon">
+                    <PillarIconSvg name={p.icon} />
+                  </div>
+                  <div className="s-pillar-text">
+                    <h3>{p.title}</h3>
+                    <p>{p.body}</p>
+                    <ul className="s-availability" aria-label={`Availability: ${p.title}`}>
+                      {p.availability.map((a) => (
+                        <li key={a.label}>
+                          <StatusTag status={a.status} />
+                          <span>{a.label}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
-        <section className="s-section s-section-alt" id="how" aria-labelledby="local-title">
+        <section className="s-section s-section-alt" aria-labelledby="local-title">
           <div className="s-wrap s-two">
             <div>
               <h2 id="local-title">{localFirst.title}</h2>
@@ -143,43 +222,28 @@ function Landing() {
           </div>
         </section>
 
-        <section className="s-section" aria-labelledby="features-title">
-          <div className="s-wrap">
-            <h2 id="features-title">What you can see today — and what's planned</h2>
-            <div className="s-three">
-              <div className="s-card">
-                <h3>
-                  <span className="s-tag s-tag-now">In the demo today</span>
-                </h3>
-                <ul className="s-list s-list-ok">
-                  {availableNow.map((x) => (
-                    <li key={x}>{x}</li>
-                  ))}
-                </ul>
-              </div>
-              <div className="s-card">
-                <h3>
-                  <span className="s-tag s-tag-test">Built, being tested on board</span>
-                </h3>
-                <ul className="s-list">
-                  {inTesting.map((x) => (
-                    <li key={x}>{x}</li>
-                  ))}
-                </ul>
-              </div>
-              <div className="s-card">
-                <h3>
-                  <span className="s-tag s-tag-planned">Planned — not available yet</span>
-                </h3>
-                <ul className="s-list">
-                  {planned.map((x) => (
-                    <li key={x}>{x}</li>
-                  ))}
-                </ul>
-              </div>
+        <section className="s-section" aria-labelledby="story-title">
+          <div className="s-wrap s-teasers">
+            <div className="s-card s-teaser s-teaser-story">
+              <p className="s-kicker s-kicker-light">Our story</p>
+              <h2 id="story-title">{storyTeaser.title}</h2>
+              <blockquote>
+                <p>“{storyTeaser.quote}”</p>
+              </blockquote>
+              <p className="s-fine">— {storyTeaser.author}</p>
+              <p>
+                <a className="s-link-arrow" href="/our-story">
+                  Read the story
+                </a>
+              </p>
             </div>
+            <section aria-labelledby="roadmap-title" className="s-teaser-wrap">
+              <RoadmapTeaser />
+            </section>
           </div>
         </section>
+
+        <LatestJournal />
 
         <section className="s-section s-section-alt" aria-labelledby="status-title">
           <div className="s-wrap s-narrow">

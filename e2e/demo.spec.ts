@@ -3,19 +3,30 @@ import { expect, test } from "@playwright/test";
 test.describe("landing page", () => {
   test("presents James, the live preview and both calls to action without overflow", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Meet James. Your boat, understood.");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Meet James. More time sailing. A better understanding of your boat.");
     await expect(page.getByRole("link", { name: "Explore the demo" }).first()).toHaveAttribute("href", "/demo/");
     await expect(page.getByRole("link", { name: "Join the waiting list" })).toBeVisible();
     await expect(page.getByText("A Rumbline product")).toBeVisible();
     // The preview uses the real dashboard components, fed by the simulator baseline.
     await expect(page.locator(".s-preview .j-tile-label").filter({ hasText: "House battery" })).toBeVisible();
-    await expect(page.getByText("Planned — not available yet")).toBeVisible();
+    // Five pillars, each with honest availability labels.
+    for (const title of ["Navigation with OpenCPN", "Anchor watch you can understand", "Energy and water", "Connectivity and resilience", "An assistant that explains what it sees"]) {
+      await expect(page.getByRole("heading", { level: 3, name: title })).toBeVisible();
+    }
+    await expect(page.locator("#pillar-energy-water")).toContainText("Exploring");
+    await expect(page.locator("#pillar-navigation")).toContainText("In development");
+    // Story teaser, roadmap preview (from content) and journal section.
+    await expect(page.getByRole("link", { name: "Read the story" })).toHaveAttribute("href", "/our-story");
+    await expect(page.getByText("Last reviewed 1 December 2026")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "From the journal" })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBe(0);
   });
 
   test("waiting list: validation, then success only after the server saves", async ({ page }) => {
     await page.goto("/#waitlist");
+    // Consent v2 discloses the e-mail service in the form itself.
+    await expect(page.getByText(/Emails about James are sent through Brevo/)).toBeVisible();
     const submit = page.getByRole("button", { name: "Join the waiting list" });
     await page.getByLabel("Email address").fill("not-an-email");
     await submit.click();
@@ -37,6 +48,41 @@ test.describe("landing page", () => {
   });
 });
 
+test.describe("story, roadmap and journal", () => {
+  test("are reachable from the navigation, server-rendered and fit the screen", async ({ page, isMobile }) => {
+    await page.goto("/");
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Our story" }).click();
+    await expect(page).toHaveURL(/\/our-story$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Why I started building James");
+    await expect(page.getByText("By Stefan van der Mark")).toBeVisible();
+    await expect(page.getByText(/slim sturen/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Explore the demo" }).last()).toHaveAttribute("href", "/demo/");
+
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Roadmap" }).click();
+    await expect(page).toHaveURL(/\/roadmap$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Where James is heading");
+    await expect(page.getByText("Last reviewed: 1 December 2026")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Optional smart energy automation" })).toBeVisible();
+
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Journal" }).click();
+    await expect(page).toHaveURL(/\/blog$/);
+    // No CMS configured in this run: an intentional empty state, not an error.
+    await expect(page.getByRole("heading", { name: "The first articles are being written" })).toBeVisible();
+
+    for (const url of ["/", "/our-story", "/roadmap", "/blog", "/privacy/"]) {
+      await page.goto(url);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `${url} overflow (${isMobile ? "mobile" : "desktop"})`).toBe(0);
+    }
+  });
+
+  test("unknown articles return a real 404 page", async ({ page }) => {
+    const res = await page.goto("/blog/this-article-does-not-exist");
+    expect(res?.status()).toBe(404);
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  });
+});
+
 test.describe("interactive demo", () => {
   test("scenario 1: shore power lost updates flows, events and the local summary", async ({ page, isMobile }) => {
     await page.goto("/demo/");
@@ -52,7 +98,9 @@ test.describe("interactive demo", () => {
     await evt.getByText(/Readings at the time/).click();
     await expect(evt.getByRole("columnheader", { name: "Before" })).toBeVisible();
 
-    if (isMobile) await page.getByRole("button", { name: "Ask James" }).click();
+    // Narrow layouts (phone and tablet) put the assistant behind a button.
+    const ask = page.getByRole("button", { name: "Ask James" });
+    if (isMobile || (await ask.isVisible())) await ask.click();
     await expect(page.getByText("Live AI chat is unavailable.")).toBeVisible();
     await page.getByRole("button", { name: "Local status summary" }).click();
     await expect(page.getByText(/Generated by James from current readings .* not by AI/)).toBeVisible();
