@@ -7,6 +7,8 @@
                                               ├─ /            landing page (static, apps/site)
                                               ├─ /demo/       dashboard (static, apps/dashboard)   [demo]
                                               ├─ /            dashboard                            [onboard]
+                                              ├─ /our-story, /roadmap, /blog[/slug], /sitemap.xml, /blog/rss.xml
+                                              │               server-rendered content pages        [demo/public only]
                                               ├─ /api/v1/*    REST
                                               └─ /api/v1/ws   WebSocket (live snapshots)
                                               │
@@ -17,11 +19,28 @@
                                       ├─ derived    facts and estimates calculated in code (with assumptions)
                                       ├─ assistant  provider interface, Anthropic provider, retrieval, budgets, local summary
                                       ├─ waitlist   signup service + operator CLI
+                                      ├─ newsletter outbox + Brevo adapter + worker (optional)   [demo/public only]
+                                      ├─ content    story/roadmap files, Ghost journal adapter + cache, SSR [demo/public only]
                                       └─ SQLite     /data/james.sqlite (waiting list, AI usage, onboard auth + events)
 ```
 
 Frontend assets and the API share one origin and one port. There is no separate database
-or cache service.
+or cache service. The optional journal CMS (Ghost, `deploy/cms`) is a separate stack that James
+reads over HTTPS; Brevo is an external API. Neither exists in onboard mode, and neither is in the
+local monitoring or alarm path.
+
+## Public content (v0.2)
+
+- Content pages are rendered on the server with React (`renderToStaticMarkup`) from components in
+  `apps/site/src/pages/content.tsx`, inserted into `apps/site/content.html` — a Vite-built shell that
+  links the hashed site CSS. Each route sets its own title, description, canonical and Open Graph
+  tags. Unknown articles return HTTP 404; a CMS outage without cache returns 503.
+- Journal: `content/ghost.ts` (filtered Content API queries + per-post re-checks), `content/journal.ts`
+  (TTL cache, stale-on-error, request coalescing), `content/sanitize.ts` (allow-list). Decision and
+  isolation model: `docs/cms-decision.md`.
+- Story and roadmap: `content/our-story.md`, `content/roadmap.json` (zod schema in `packages/shared`).
+- Newsletter: `newsletter/config.ts` (non-fatal validation), `newsletter/brevo.ts` (API client),
+  `newsletter/sync.ts` (outbox worker). Details: `docs/brevo-setup.md`.
 
 ## Data ownership
 

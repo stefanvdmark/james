@@ -32,6 +32,12 @@ import { buildLocalSummary } from "./assistant/localSummary.js";
 import { WaitlistService, cleanSource } from "./waitlist/service.js";
 import { RateLimiter } from "./http/ratelimit.js";
 import { apiError, cookieSecure, originAllowed, securityHeaders } from "./http/security.js";
+import { ConfigError } from "./config.js";
+import { loadLocalContent, type LocalContent } from "./content/files.js";
+import { GhostContentSource, type JournalSource } from "./content/ghost.js";
+import { JournalService } from "./content/journal.js";
+import { registerContentRoutes } from "./content/routes.js";
+import { NewsletterSync, type SyncOptions } from "./newsletter/sync.js";
 
 export const DEMO_COOKIE = "james_demo";
 export const AUTH_COOKIE = "james_auth";
@@ -46,6 +52,10 @@ export interface AppDeps {
   onboard?: OnboardRuntime;
   /** Start background timers (ticks, adapters). Tests drive time manually. */
   startBackground?: boolean;
+  /** Override the journal CMS source (tests). `null` = not configured. */
+  cmsSource?: JournalSource | null;
+  /** Override newsletter sync options, e.g. a mock fetch (tests). */
+  newsletterOptions?: SyncOptions;
 }
 
 export interface JamesApp {
@@ -54,6 +64,8 @@ export interface JamesApp {
   onboard: OnboardRuntime | null;
   assistant: AssistantService;
   waitlist: WaitlistService;
+  journal: JournalService | null;
+  newsletter: NewsletterSync | null;
   close(): Promise<void>;
 }
 
@@ -101,7 +113,35 @@ export async function buildApp(deps: AppDeps): Promise<JamesApp> {
         : null;
   const index = ReferenceIndex.fromDirectory(path.join(config.fixturesDir, "docs"));
   const assistant = new AssistantService(config.ai, db, index, provider, app.log, clock);
-  const waitlist = new WaitlistService(db, clock);
+  // Public website features exist only in demo (public) mode — never on the boat.
+  const publicSite = config.mode === "demo";
+  const newsletter = publicSite
+    ? new NewsletterSync(db, config.newsletter, { clock, log: app.log, ...deps.newsletterOptions })
+    : null;
+  const waitlist = new WaitlistService(db, clock, newsletter);
+
+  let local: LocalContent | null = null;
+  let journal: JournalService | null = null;
+  if (publicSite) {
+    if (!config.contentDir) throw new ConfigError("Could not locate the content directory; set JAMES_CONTENT_DIR.");
+    try {
+      local = loadLocalContent(config.contentDir);
+    } catch (err) {
+      throw new ConfigError(`Invalid site content: ${(err as Error).message}`);
+    }
+    const source =
+      deps.cmsSource !== undefined
+        ? deps.cmsSource
+        : config.cms.ghost
+          ? new GhostContentSource({ ...config.cms.ghost, timeoutMs: config.cms.timeoutMs, imageOrigins: config.cms.mediaOrigins, clock })
+          : null;
+    journal = new JournalService(source, {
+      ttlMs: config.cms.ttlMs,
+      staleMaxMs: config.cms.staleMaxMs,
+      clock,
+      onError: (err) => app.log.warn({ reason: err.reason }, "Journal CMS request failed"),
+    });
+  }
 
   const postLimiter = new RateLimiter(120, 60_000, clock);
   const waitlistIpLimiter = new RateLimiter(config.waitlist.ipLimit, config.waitlist.ipWindowMs, clock);
@@ -120,7 +160,7 @@ export async function buildApp(deps: AppDeps): Promise<JamesApp> {
   // -------------------------------------------------------------------------
 
   app.addHook("onRequest", async (req, reply) => {
-    securityHeaders(req, reply);
+    securityHeaders(req, reply, config.cms.mediaOrigins);
     if (req.url.startsWith("/api/")) reply.header("Cache-Control", "no-store");
     if (req.method !== "GET" && req.method !== "HEAD" && req.url.startsWith("/api/")) {
       if (!originAllowed(req, config)) return apiError(reply, 403, "forbidden_origin", "Cross-origin request rejected.");
@@ -178,6 +218,9 @@ export async function buildApp(deps: AppDeps): Promise<JamesApp> {
         sources: onboard ? onboard.adapters.map((a) => ({ id: a.id, status: a.health().status })) : [{ id: "simulator", status: "connected" }],
         demoSessions: demo?.size ?? null,
         ai: assistant.status().available ? "available" : "unavailable",
+        // Public summary only; queue counts are in the operator CLI (newsletter-status).
+        journal: journal ? journal.status().status : null,
+        newsletter: newsletter ? (config.newsletter.problems.length ? "misconfigured" : config.newsletter.provider) : null,
       };
     } catch {
       return reply.code(503).send({ status: "unavailable", database: "error" });
@@ -194,6 +237,7 @@ export async function buildApp(deps: AppDeps): Promise<JamesApp> {
       waitlistEnabled: config.waitlist.enabled,
       operator: config.operator,
       openCpnUrl: config.mode === "onboard" ? config.openCpnUrl : null,
+      newsletter: { confirmationEmail: config.newsletter.provider === "brevo" && config.newsletter.mode === "double" },
       demo: fixtures
         ? {
             scenarios: SCENARIO_ORDER.map((id) => {
@@ -421,12 +465,15 @@ export async function buildApp(deps: AppDeps): Promise<JamesApp> {
   // Static frontends (same origin, same port)
   // -------------------------------------------------------------------------
 
+  if (local && journal) registerContentRoutes(app, { config, local, journal });
+
   registerStatic(app, config);
 
   // Background
   if (deps.startBackground !== false) {
     demo?.start();
     onboard?.start();
+    newsletter?.start();
   }
 
   return {
@@ -435,8 +482,11 @@ export async function buildApp(deps: AppDeps): Promise<JamesApp> {
     onboard,
     assistant,
     waitlist,
+    journal,
+    newsletter,
     async close() {
       clearInterval(sweepTimer);
+      await newsletter?.stop();
       demo?.stop();
       await onboard?.stop();
       await app.close();

@@ -1,11 +1,15 @@
 # James
 
-**Meet James. Your boat, understood.** James is an onboard companion that brings a boat's
-systems together, explains what needs attention and keeps essential functions available
-without internet. *A Rumbline product.* Intended public address: `meetjames.rumbline.eu`
+**Meet James. More time sailing. A better understanding of your boat.** James brings navigation,
+anchor watch, energy and water into one onboard experience, with an assistant that helps explain
+what needs attention, and keeps essential functions available without internet. *A Rumbline product.* Intended public address: `meetjames.rumbline.eu`
 (demo at `/demo`).
 
-This repository is the v0.1 milestone:
+v0.2 adds the founder story (`/our-story`), a public roadmap (`/roadmap`), a journal backed by a
+self-hosted Ghost CMS (`/blog`), broader homepage positioning and optional Brevo sync for the
+waiting list — see [docs/release-notes-0.2.0.md](docs/release-notes-0.2.0.md).
+
+The v0.1 milestone delivered:
 
 - **Landing page** (`/`) with a real product preview, honest status, FAQ, privacy notice and a
   working, persistent **waiting list**.
@@ -90,7 +94,9 @@ packages/shared  Runtime-validated schemas (zod), measurement catalogue, formatt
 fixtures         Fictional vessel, scenario definitions, demo reference notes
 deploy/demo      Public demo Compose file + env example + notes
 deploy/onboard   Onboard Compose file, mapping/vessel examples + integration notes
-docs             Architecture, API, operations, Portainer, handover
+content          Founder story, roadmap and starter journal drafts (editable content)
+deploy/cms       Isolated journal CMS stack (Ghost + MySQL)
+docs             Architecture, API, operations, Portainer, handover, content, CMS, Brevo
 e2e              Playwright browser tests
 ```
 
@@ -109,3 +115,7 @@ mode never falls back to simulated readings: missing sources show as missing.
 - [docs/portainer.md](docs/portainer.md) — deploying with Portainer from Git with prebuilt images
 - [deploy/demo/README.md](deploy/demo/README.md) and [deploy/onboard/README.md](deploy/onboard/README.md)
 - [docs/handover.md](docs/handover.md) — assumptions, limitations, completed checks and what is not yet verified
+- [docs/content-workflow.md](docs/content-workflow.md) — publishing articles, editing the story and roadmap, local CMS
+- [docs/cms-decision.md](docs/cms-decision.md) — why an isolated Ghost, site isolation, path to a shared CMS
+- [docs/brevo-setup.md](docs/brevo-setup.md) — waiting-list e-mail provider set-up and operations
+- [docs/release-notes-0.2.0.md](docs/release-notes-0.2.0.md) — changes, upgrade and rollback

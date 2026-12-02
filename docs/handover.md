@@ -1,4 +1,66 @@
-# Handover — James v0.1
+# Handover — James v0.2 (story, journal, roadmap, positioning, Brevo)
+
+Release notes: `docs/release-notes-0.2.0.md`. Not deployed, pushed or published.
+
+## Decisions
+
+- **CMS**: the Rumbline CMS could not be identified (no sibling repository; attaching the private
+  repository was denied by the session permission policy; Rumbline sites blocked by the network
+  policy). Fallback per brief: isolated **Ghost 6.80.0 (MIT)** + MySQL 8.4.13 in `deploy/cms`, with an
+  adapter that can point at a shared instance later. Evidence and the shared-CMS path:
+  `docs/cms-decision.md`.
+- **Story and roadmap** are version-controlled files (`content/`), not CMS entries — Ghost has no
+  custom fields and roadmap statuses must match repository evidence (`docs/content-workflow.md`).
+- **Brevo** did not exist before (local SQLite only). Now: durable outbox, GET-first idempotent
+  adapter, double opt-in default, explicit dry-run-first backfill (`docs/brevo-setup.md`).
+- **Consent v2** (`2026-12-02.v2`): form and privacy notice disclose Brevo; v1 signups (promised "no
+  marketing platforms") are excluded from backfill by default.
+- Environment names `NEWSLETTER_PROVIDER` / `BREVO_*` as suggested in the brief (third-party keys are
+  unprefixed in this repository, like `ANTHROPIC_API_KEY`); James settings keep the `JAMES_` prefix.
+- Version bumped to **0.2.0** (schema change).
+- Availability labels: navigation link = *In development* (onboard `JAMES_OPENCPN_URL` link exists,
+  not in the demo); anchor alarm view, energy/water insight, offline/freshness and explanations =
+  *Available in the demo*; notifications, connectivity status/backup, planning, equipment knowledge =
+  *Next*; automation = *Exploring*. Signal K/Home Assistant = *In development* (code + mock tests, no
+  real boat yet). Website features are not listed as shipped.
+
+## Completed checks (this environment)
+
+| Check | Result |
+| --- | --- |
+| `pnpm typecheck`, `pnpm lint` | passed |
+| `pnpm test` — 8 files, 96 tests (42 new: journal isolation incl. filter-ignoring CMS, drafts/future/members-only exclusion, detail isolation, unknown/malformed slugs, canonical/OG metadata, sanitisation, CSP, cache TTL + unpublish, stale-on-error, timeout, not/misconfigured CMS, onboard absence, story/roadmap; Brevo config validation, DOI/single payloads, existing contacts and independent lists, blocklist/unsubscribed, 429/4xx/5xx/timeouts, bounded retries, auth pause, duplicates, DOI pending vs confirmed, restart persistence, in-flight recovery, v1→v2 migration without auto-backfill, backfill, erasure, CLI) | passed |
+| `pnpm build` | passed |
+| `pnpm test:e2e` — 27 tests at 1440, 768 and Pixel 7 (homepage pillars, story/roadmap/journal navigation, no horizontal overflow, 404, waiting list, demo scenarios, session isolation) | passed |
+| Screenshots 390 / 768 / 1440 of home, story, roadmap, journal, article, privacy, 404 | no overflow, no console errors |
+| **Real Ghost 6.80.0 + MySQL 8.4.13** (`deploy/cms/compose.yaml`, local): `cms-dev-bootstrap`, `cms-seed-drafts` (3 drafts, idempotent re-run), `cms-dev-fixtures`; James listing/detail/related/sitemap against the cross-site dataset; drafts invisible to the Content API; proposed Rumbline filter verified | passed |
+| `docker compose config` for demo, onboard and cms (local example) | valid (cms production example correctly refuses empty passwords) |
+| `docker build` (amd64, with the proxy CA as build secret) | succeeded (399 MB) |
+| Container smoke (read-only rootfs, cap-drop ALL, no-new-privileges, non-root): readiness schema 2, all pages, Rumbline-only article 404 against real Ghost, signup persisted across restart, misconfigured Brevo non-fatal and secret-free logs, CLI in container, SIGTERM exit 0 | passed |
+
+## Not verified — and how to verify
+
+| Item | Why | How |
+| --- | --- | --- |
+| Real Brevo (list, DOI template, sender, e-mail delivery) | No account/key; tests use a mock; developers.brevo.com unreachable from here (request shapes checked against Brevo's official SDK 6.2.0) | `docs/brevo-setup.md` → configure, sign up a test address, `newsletter-status`, click link, `newsletter-refresh` |
+| Production Ghost behind the reverse proxy (TLS, mail for staff sign-in codes, private-site mode with James as frontend, image URLs from the public CMS origin) | Nothing deployed | `docs/portainer.md` → *Journal CMS stack* |
+| Shared CMS with Rumbline | Rumbline code/CMS not accessible | `docs/cms-decision.md` §6 |
+| Live v0.1 database migration | No access to production | Backup first; the v1→v2 migration is tested on a constructed v1 database |
+| arm64 image, CI on GitHub | As in v0.1 | Release workflow |
+
+## Remaining external set-up
+
+1. Publish `v0.2.0` and update the `james-demo` stack (`docs/release-notes-0.2.0.md`).
+2. Privacy review of the updated notice; set `JAMES_OPERATOR_NAME`, `JAMES_CONTACT_EMAIL` (still missing).
+3. Journal: Ghost stack, Admin hostname + TLS, SMTP, integration key → `JAMES_CMS_*`; review and
+   publish the three starter articles in Ghost.
+4. Brevo: list, DOI template, verified sender/domain, API key → `NEWSLETTER_PROVIDER=brevo`, `BREVO_*`.
+5. Known cosmetic issue inherited from v0.1: on 390 px the homepage preview tile breaks "Connected"
+   across two lines.
+
+---
+
+# Handover — James v0.1 (previous milestone)
 
 ## What works
 

@@ -2,6 +2,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { parseNewsletterConfig, type NewsletterConfig } from "./newsletter/config.js";
 
 const bool = (def: boolean) =>
   z
@@ -103,6 +104,29 @@ const EnvSchema = z.object({
   JAMES_OPENCPN_URL: optionalUrl(["http:", "https:"]),
   JAMES_OPERATOR_NAME: optionalString,
   JAMES_CONTACT_EMAIL: optionalString,
+
+  // Public content (demo/public mode only): story + roadmap files, journal CMS
+  JAMES_CONTENT_DIR: optionalString,
+  JAMES_CMS_PROVIDER: z.enum(["none", "ghost"]).default("none"),
+  JAMES_CMS_URL: optionalString,
+  JAMES_CMS_CONTENT_API_KEY: optionalString,
+  JAMES_CMS_SITE_TAG: z.string().default("hash-site-james"),
+  JAMES_CMS_MEDIA_ORIGINS: optionalString,
+  JAMES_CMS_TIMEOUT_MS: int(4000, 500, 30_000),
+  JAMES_CMS_CACHE_TTL_SEC: int(60, 5, 3600),
+  JAMES_CMS_STALE_MAX_HOURS: int(24, 0, 24 * 30),
+
+  // Newsletter / waiting-list sync (validated separately: problems are reported, never fatal)
+  NEWSLETTER_PROVIDER: optionalString,
+  BREVO_API_KEY: optionalString,
+  BREVO_LIST_ID: optionalString,
+  BREVO_OPT_IN_MODE: optionalString,
+  BREVO_DOI_TEMPLATE_ID: optionalString,
+  BREVO_DOI_REDIRECT_URL: optionalString,
+  BREVO_ATTRIBUTE_MAP: optionalString,
+  BREVO_API_BASE_URL: optionalString,
+  BREVO_TIMEOUT_MS: int(10_000, 1000, 60_000),
+  BREVO_MAX_ATTEMPTS: int(8, 1, 50),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
@@ -159,6 +183,22 @@ export interface Config {
   };
   openCpnUrl: string | null;
   operator: { name: string | null; contactEmail: string | null };
+  /** Directory with our-story.md, roadmap.json and starter posts. */
+  contentDir: string | null;
+  cms: CmsConfig;
+  newsletter: NewsletterConfig;
+}
+
+export interface CmsConfig {
+  provider: "none" | "ghost";
+  /** Usable Ghost settings, or null when not configured / misconfigured. */
+  ghost: { url: string; contentKey: string; siteTag: string } | null;
+  mediaOrigins: string[];
+  timeoutMs: number;
+  ttlMs: number;
+  staleMaxMs: number;
+  /** Configuration problems (no secret values). Non-empty means the journal is unavailable. */
+  problems: string[];
 }
 
 export class ConfigError extends Error {}
@@ -184,6 +224,49 @@ function parseTrustProxy(v: string | null): Config["trustProxy"] {
     return (_address: string, hop: number) => hop < hops;
   }
   return v.split(",").map((s) => s.trim()).filter(Boolean);
+}
+
+const GHOST_CONTENT_KEY = /^[a-f0-9]{26}$/;
+
+function originOf(v: string): string | null {
+  try {
+    const u = new URL(v);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+function parseCms(e: Env): CmsConfig {
+  const problems: string[] = [];
+  const mediaOrigins = new Set<string>();
+  for (const o of (e.JAMES_CMS_MEDIA_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
+    const origin = originOf(o);
+    if (origin) mediaOrigins.add(origin);
+    else problems.push("JAMES_CMS_MEDIA_ORIGINS must be a comma-separated list of http(s) origins.");
+  }
+  let ghost: CmsConfig["ghost"] = null;
+  if (e.JAMES_CMS_PROVIDER === "ghost") {
+    const url = e.JAMES_CMS_URL ? originOf(e.JAMES_CMS_URL) && e.JAMES_CMS_URL.replace(/\/+$/, "") : null;
+    if (!e.JAMES_CMS_URL) problems.push("JAMES_CMS_URL is required when JAMES_CMS_PROVIDER=ghost.");
+    else if (!url) problems.push("JAMES_CMS_URL must be an http(s) URL.");
+    const key = e.JAMES_CMS_CONTENT_API_KEY;
+    if (!key) problems.push("JAMES_CMS_CONTENT_API_KEY is required when JAMES_CMS_PROVIDER=ghost.");
+    else if (key.includes(":")) problems.push("JAMES_CMS_CONTENT_API_KEY looks like an Admin API key. Use the read-only Content API key; never give James an admin key.");
+    else if (!GHOST_CONTENT_KEY.test(key)) problems.push("JAMES_CMS_CONTENT_API_KEY does not look like a Ghost Content API key (26 hexadecimal characters).");
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(e.JAMES_CMS_SITE_TAG)) problems.push("JAMES_CMS_SITE_TAG must be a tag slug such as hash-site-james.");
+    if (url && !mediaOrigins.size) mediaOrigins.add(new URL(url).origin);
+    if (url && key && problems.length === 0) ghost = { url, contentKey: key, siteTag: e.JAMES_CMS_SITE_TAG };
+  }
+  return {
+    provider: e.JAMES_CMS_PROVIDER,
+    ghost,
+    mediaOrigins: [...mediaOrigins],
+    timeoutMs: e.JAMES_CMS_TIMEOUT_MS,
+    ttlMs: e.JAMES_CMS_CACHE_TTL_SEC * 1000,
+    staleMaxMs: e.JAMES_CMS_STALE_MAX_HOURS * 3600_000,
+    problems,
+  };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -218,6 +301,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
   return {
     mode,
+    contentDir: e.JAMES_CONTENT_DIR ?? ((f) => (f ? path.dirname(f) : null))(locateUp(here, path.join("content", "roadmap.json"))),
+    cms: parseCms(e),
+    newsletter: parseNewsletterConfig(e),
     host: e.JAMES_HOST,
     port: e.JAMES_PORT,
     dataDir: path.resolve(e.JAMES_DATA_DIR),

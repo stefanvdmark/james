@@ -239,7 +239,7 @@ function Dashboard({ config, onExpired }: { config: PublicConfig; onExpired: () 
             <span className="j-brand-by">by Rumbline</span>
           </span>
         </a>
-        {isDemo ? <span className="j-pill j-pill-sim">Simulated demo</span> : <span className="j-pill j-pill-ro">Read-only · v0.1</span>}
+        {isDemo ? <span className="j-pill j-pill-sim">Simulated demo</span> : <span className="j-pill j-pill-ro">Read-only · v{config.version}</span>}
         <LinkPill status={live.status} lastMessageAt={live.lastMessageAt} now={now} />
         <span className="j-header-meta">
           {snap.profile.name} · updated {new Date(snap.generatedAt).toLocaleTimeString("en-GB")}

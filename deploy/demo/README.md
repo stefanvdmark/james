@@ -26,6 +26,9 @@ Before the first deployment, publish or build the image (see `docs/operations.md
 - [ ] Reverse-proxy route incl. WebSocket upgrade for `/api/v1/ws`, `JAMES_TRUST_PROXY=1`.
 - [ ] Decide whether to enable live AI: dedicated provider key with a spend limit, `JAMES_AI_DAILY_CAP`.
 - [ ] Scheduled backups of the `james-demo-data` volume (`backup` CLI command).
+- [ ] Optional journal: deploy `deploy/cms` and set `JAMES_CMS_*` (`docs/content-workflow.md`).
+- [ ] Optional Brevo: list, DOI template, sender, API key, then `NEWSLETTER_PROVIDER=brevo` (`docs/brevo-setup.md`).
+- [ ] Review the privacy notice (it names Brevo as the e-mail service from consent version `2026-12-02.v2`).
 
 Security defaults in the Compose file: non-root, read-only root filesystem, all capabilities
 dropped, `no-new-privileges`, memory/CPU/PID limits, bounded logs, no Docker socket.

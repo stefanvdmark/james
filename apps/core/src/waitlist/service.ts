@@ -1,5 +1,6 @@
 import { WAITLIST_CONSENT_VERSION, WaitlistRequestSchema, isValidEmail, normalizeEmail } from "@james/shared";
 import type { Db } from "../db/database.js";
+import type { NewsletterSync } from "../newsletter/sync.js";
 
 export type WaitlistResult =
   | { ok: true }
@@ -39,6 +40,8 @@ export class WaitlistService {
   constructor(
     private readonly db: Db,
     private readonly clock: () => number = Date.now,
+    /** When set (NEWSLETTER_PROVIDER=brevo), new signups get an outbox row in the same transaction. */
+    private readonly newsletter: NewsletterSync | null = null,
   ) {}
 
   /**
@@ -65,22 +68,31 @@ export class WaitlistService {
       return { ok: false, status: 400, error: "The signup form has been updated. Please reload the page and try again." };
     }
     const now = new Date(this.clock()).toISOString();
-    this.db
+    const insert = this.db
       .prepare(
         `INSERT INTO waitlist (email, created_at, consent_updates, consent_version, consent_at, pilot_interest, name, boat_type, equipment, source)
          VALUES (@email, @now, 1, @version, @now, @pilot, @name, @boat, @equipment, @source)
          ON CONFLICT(email) DO NOTHING`,
-      )
-      .run({
-        email: normalizeEmail(r.email),
-        now,
-        version: WAITLIST_CONSENT_VERSION,
-        pilot: r.pilotInterest ? 1 : 0,
-        name: clean(r.name, 80),
-        boat: clean(r.boatType, 80),
-        equipment: clean(r.equipment, 300),
-        source: cleanSource(r.source),
-      });
+      );
+    const values = {
+      email: normalizeEmail(r.email),
+      now,
+      version: WAITLIST_CONSENT_VERSION,
+      pilot: r.pilotInterest ? 1 : 0,
+      name: clean(r.name, 80),
+      boat: clean(r.boatType, 80),
+      equipment: clean(r.equipment, 300),
+      source: cleanSource(r.source),
+    };
+    // The signup and its provider outbox row are committed together, so a provider outage or
+    // crash can never lose a signup. Duplicates insert nothing and enqueue nothing (no second
+    // confirmation e-mail), and the response is identical either way.
+    const inserted = this.db.transaction(() => {
+      const info = insert.run(values);
+      if (info.changes === 1 && this.newsletter?.enqueuesSignups) this.newsletter.enqueue(Number(info.lastInsertRowid), "signup");
+      return info.changes === 1;
+    })();
+    if (inserted) this.newsletter?.kick();
     return { ok: true };
   }
 
@@ -90,6 +102,14 @@ export class WaitlistService {
 
   count(): number {
     return (this.db.prepare("SELECT COUNT(*) AS n FROM waitlist").get() as { n: number }).n;
+  }
+
+  /** Provider sync state for an address (operator erasure: tells whether Brevo also holds it). */
+  providerStateFor(email: string): string | null {
+    const row = this.db
+      .prepare("SELECT s.state FROM newsletter_sync s JOIN waitlist w ON w.id = s.waitlist_id WHERE w.email = ?")
+      .get(normalizeEmail(email)) as { state: string } | undefined;
+    return row?.state ?? null;
   }
 
   deleteByEmail(email: string): boolean {

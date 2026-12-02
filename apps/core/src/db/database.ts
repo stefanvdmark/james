@@ -52,6 +52,54 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       CREATE INDEX onboard_events_ts ON onboard_events (ts);
     `,
   },
+  {
+    // Additive only: existing waiting-list rows are untouched. Nothing is enqueued here —
+    // existing signups reach a provider only through the explicit `newsletter-backfill` command.
+    version: 2,
+    name: "newsletter_outbox",
+    sql: `
+      CREATE TABLE newsletter_sync (
+        waitlist_id INTEGER PRIMARY KEY REFERENCES waitlist(id) ON DELETE CASCADE,
+        provider TEXT NOT NULL CHECK (provider IN ('brevo')),
+        list_id INTEGER,
+        opt_in_mode TEXT NOT NULL CHECK (opt_in_mode IN ('double', 'single')),
+        origin TEXT NOT NULL CHECK (origin IN ('signup', 'backfill')),
+        state TEXT NOT NULL CHECK (state IN (
+          'queued', 'sending', 'accepted', 'already_subscribed', 'confirmation_pending',
+          'confirmed', 'suppressed', 'uncertain', 'failed'
+        )),
+        attempts INTEGER NOT NULL DEFAULT 0,
+        next_attempt_at TEXT,
+        last_attempt_at TEXT,
+        last_error TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX newsletter_sync_due ON newsletter_sync (state, next_attempt_at);
+
+      -- One row per provider call. No e-mail addresses or request bodies.
+      CREATE TABLE newsletter_attempts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        waitlist_id INTEGER REFERENCES waitlist(id) ON DELETE CASCADE,
+        at TEXT NOT NULL,
+        operation TEXT NOT NULL,
+        outcome TEXT NOT NULL,
+        http_status INTEGER,
+        error_code TEXT
+      );
+      CREATE INDEX newsletter_attempts_at ON newsletter_attempts (at);
+
+      CREATE TABLE newsletter_backfill_runs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        at TEXT NOT NULL,
+        dry_run INTEGER NOT NULL CHECK (dry_run IN (0, 1)),
+        consent_versions TEXT NOT NULL,
+        eligible INTEGER NOT NULL,
+        queued INTEGER NOT NULL,
+        excluded INTEGER NOT NULL
+      );
+    `,
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;

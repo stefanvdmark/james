@@ -39,6 +39,22 @@ services:
       JAMES_AI_IP_LIMIT_PER_HOUR: ${JAMES_AI_IP_LIMIT_PER_HOUR:-30}
       JAMES_AI_MAX_CONCURRENCY: ${JAMES_AI_MAX_CONCURRENCY:-3}
       JAMES_AI_TIMEOUT_MS: ${JAMES_AI_TIMEOUT_MS:-25000}
+      # Journal CMS (optional; separate stack, see deploy/cms). Read-only Content API key only.
+      JAMES_CMS_PROVIDER: ${JAMES_CMS_PROVIDER:-none}
+      JAMES_CMS_URL: ${JAMES_CMS_URL:-}
+      JAMES_CMS_CONTENT_API_KEY: ${JAMES_CMS_CONTENT_API_KEY:-}
+      JAMES_CMS_SITE_TAG: ${JAMES_CMS_SITE_TAG:-hash-site-james}
+      JAMES_CMS_MEDIA_ORIGINS: ${JAMES_CMS_MEDIA_ORIGINS:-}
+      JAMES_CMS_CACHE_TTL_SEC: ${JAMES_CMS_CACHE_TTL_SEC:-60}
+      JAMES_CMS_STALE_MAX_HOURS: ${JAMES_CMS_STALE_MAX_HOURS:-24}
+      # Waiting-list e-mail provider (see docs/brevo-setup.md). Runtime values; restart to apply.
+      NEWSLETTER_PROVIDER: ${NEWSLETTER_PROVIDER:-local}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_LIST_ID: ${BREVO_LIST_ID:-}
+      BREVO_OPT_IN_MODE: ${BREVO_OPT_IN_MODE:-double}
+      BREVO_DOI_TEMPLATE_ID: ${BREVO_DOI_TEMPLATE_ID:-}
+      BREVO_DOI_REDIRECT_URL: ${BREVO_DOI_REDIRECT_URL:-}
+      BREVO_ATTRIBUTE_MAP: ${BREVO_ATTRIBUTE_MAP:-}
     ports:
       # Bound to localhost by default: publish through the existing reverse proxy.
       - "${JAMES_BIND:-127.0.0.1}:${JAMES_HOST_PORT:-8081}:8080"

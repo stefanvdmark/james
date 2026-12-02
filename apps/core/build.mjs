@@ -15,6 +15,10 @@ const common = {
     js: "import { createRequire as __jamesCreateRequire } from 'node:module'; const require = __jamesCreateRequire(import.meta.url);",
   },
   logLevel: "info",
+  // React (server rendering of the content pages) ships separate development and production
+  // builds selected by NODE_ENV; pin the production build so only it is bundled.
+  define: { "process.env.NODE_ENV": '"production"' },
+  jsx: "automatic",
 };
 
 await build({ ...common, entryPoints: ["src/server.ts"], outfile: "dist/server.mjs" });

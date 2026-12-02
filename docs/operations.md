@@ -37,6 +37,14 @@ process with exit code 78 and a clear message). Secrets are never committed: use
 | `JAMES_AI_DAILY_CAP` | 300 | Global requests per UTC day, persisted in SQLite |
 | `JAMES_AI_MAX_CONCURRENCY` | 3 | Parallel provider calls |
 | `JAMES_AI_BASE_URL` | — | Override API base URL (testing/proxies) |
+| `JAMES_CONTENT_DIR` | `content/` (`/app/content` in image) | Story, roadmap and starter drafts |
+| `JAMES_CMS_PROVIDER` | `none` | `none` or `ghost` (journal). Demo/public mode only. |
+| `JAMES_CMS_URL` / `JAMES_CMS_CONTENT_API_KEY` | — | Ghost URL and its **read-only Content API key** (never an Admin key; rejected) |
+| `JAMES_CMS_SITE_TAG` | `hash-site-james` | Internal tag slug that marks James articles |
+| `JAMES_CMS_MEDIA_ORIGINS` | origin of `JAMES_CMS_URL` | Image origins allowed in articles and the CSP |
+| `JAMES_CMS_TIMEOUT_MS` / `_CACHE_TTL_SEC` / `_STALE_MAX_HOURS` | 4000 / 60 / 24 | CMS timeout; refresh interval (bounds how fast publish/unpublish shows); stale-on-error window |
+| `NEWSLETTER_PROVIDER` | `local` | `local` or `brevo` (waiting-list sync). See `docs/brevo-setup.md`. |
+| `BREVO_API_KEY`, `BREVO_LIST_ID`, `BREVO_OPT_IN_MODE` (`double`), `BREVO_DOI_TEMPLATE_ID`, `BREVO_DOI_REDIRECT_URL`, `BREVO_ATTRIBUTE_MAP`, `BREVO_TIMEOUT_MS` (10000), `BREVO_MAX_ATTEMPTS` (8) | | Brevo settings; problems are reported (log, readiness, `newsletter-status`), never fatal |
 | Onboard: `JAMES_ONBOARD_PASSWORD_HASH`, `JAMES_ONBOARD_SESSION_HOURS`, `JAMES_VESSEL_PROFILE_FILE`, `JAMES_MAPPING_FILE`, `JAMES_SIGNALK_URL`, `JAMES_SIGNALK_TOKEN`, `JAMES_HA_URL`, `JAMES_HA_TOKEN`, `JAMES_OPENCPN_URL` | | See `deploy/onboard/README.md` |
 
 ## AI budget controls
@@ -68,6 +76,12 @@ Inside the container (`docker exec <container> node dist/cli.mjs <command>`), or
 | `hash-password` | Create `JAMES_ONBOARD_PASSWORD_HASH` (reads stdin or prompts without echo) |
 | `revoke-sessions` | Sign out all onboard browsers |
 | `check-mapping <FILE>` | Validate an onboard mapping |
+| `newsletter-status [--json]` | Brevo configuration problems and queue counts (no addresses, no secrets) |
+| `newsletter-backfill [--apply] [--consent-version V] [--limit N]` | Queue existing signups for Brevo; dry run unless `--apply` |
+| `newsletter-retry [--failed] [--uncertain]` | Re-queue failed (and, explicitly, uncertain) rows |
+| `newsletter-refresh` | Mark confirmed double opt-ins from Brevo's contact data |
+| `content-check` | Validate story, roadmap and starter drafts |
+| `cms-dev-bootstrap`, `cms-seed-drafts`, `cms-dev-fixtures` | Local development Ghost only (see `docs/content-workflow.md`) |
 
 There is deliberately **no** HTTP endpoint for exporting or administering the waiting list.
 
@@ -85,8 +99,11 @@ docker exec james-demo node dist/cli.mjs waitlist-export > waitlist-$(date +%F).
 - When the consent wording changes, update the text **and** bump the version. Old signups keep the
   version they agreed to; the form rejects submissions from stale pages.
 - Duplicate submissions return the same success response and do not modify the existing record.
-- No emails are sent by James. When you start emailing, use only rows with `consent_updates=1`,
-  include an unsubscribe route, and delete on request with `waitlist-delete`.
+- E-mail goes out only through Brevo when `NEWSLETTER_PROVIDER=brevo` (double opt-in by default);
+  see `docs/brevo-setup.md`. Pilot interest is stored separately and is not newsletter consent.
+- Consent `2026-12-01.v1` signups were promised "no marketing platforms" and are excluded from
+  `newsletter-backfill` unless explicitly included. Erasure (`waitlist-delete`) also removes sync
+  history; delete the Brevo contact by hand when the command says it was synchronised.
 - The waiting list is never part of demo sessions or AI context.
 
 ## Building and publishing images
@@ -98,7 +115,7 @@ deployment.
 **Local build** (runs before any registry exists):
 
 ```bash
-docker build -t james:local --build-arg JAMES_VERSION=0.1.0 .
+docker build -t james:local --build-arg JAMES_VERSION=0.2.0 .
 ```
 
 Then set `JAMES_IMAGE=james` and `JAMES_TAG=local` in the Compose env file.
@@ -106,11 +123,11 @@ Then set `JAMES_IMAGE=james` and `JAMES_TAG=local` in the Compose env file.
 **Multi-arch build** (amd64 + arm64, needs Docker Buildx; QEMU for the foreign arch):
 
 ```bash
-docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/stefanvdmark/james:v0.1.0 --push .
+docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/stefanvdmark/james:v0.2.0 --push .
 ```
 
 **Via CI (recommended):** GitHub Actions → *Release image* → *Run workflow* with an explicit version
-(e.g. `v0.1.0`, must match `package.json`). It runs all checks, then (after approval if the
+(e.g. `v0.2.0`, must match `package.json`). It runs all checks, then (after approval if the
 `release` environment has required reviewers) builds `linux/amd64` + `linux/arm64` and pushes
 `ghcr.io/<owner>/james:<version>` and `:sha-<commit>`. There is no `latest` tag. If the package
 is private, the server needs `docker login ghcr.io` with a read-only token.
@@ -187,7 +204,9 @@ Schedule backups with the host's cron/systemd timer and copy them off the server
 - A release **refuses to start** on a database written by a newer schema (exit 78). Rolling back to
   an older image is therefore only safe if no migration ran in between; otherwise restore the backup
   taken before the upgrade.
-- v0.1.0 has schema version 1.
+- v0.1.0 has schema version 1; **v0.2.0 has schema version 2** (adds `newsletter_sync`,
+  `newsletter_attempts`, `newsletter_backfill_runs`; existing rows untouched; nothing is backfilled).
+  Back up before upgrading — rolling back to v0.1.0 needs that backup.
 
 Procedure: take a backup → change `JAMES_TAG` to the new explicit version → redeploy → check
 `/api/v1/health/ready`. Rollback: set `JAMES_TAG` back to the previous version; if the start log says

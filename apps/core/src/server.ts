@@ -37,6 +37,20 @@ async function main(): Promise<void> {
     },
     "James starting",
   );
+  if (config.mode === "demo") {
+    // Problems are reported, not fatal: the site, demo and local signups keep working.
+    for (const problem of config.cms.problems) log.warn({ area: "journal" }, problem);
+    for (const problem of config.newsletter.problems) log.warn({ area: "newsletter" }, problem);
+    log.info(
+      {
+        journal: config.cms.provider,
+        newsletter: config.newsletter.provider,
+        optIn: config.newsletter.mode,
+        newsletterReady: config.newsletter.provider === "local" || config.newsletter.brevo !== null,
+      },
+      "Public content and newsletter",
+    );
+  }
   if (config.mode === "onboard" && james.onboard?.adapters.length === 0) {
     log.warn("Onboard mode with no data sources configured: readings will show as missing (James never substitutes simulated data).");
   }

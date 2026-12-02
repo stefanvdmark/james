@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { buildApp, type JamesApp } from "../src/app.js";
-import { openDatabase } from "../src/db/database.js";
+import { SCHEMA_VERSION, openDatabase } from "../src/db/database.js";
 import { hashPassword } from "../src/onboard/auth.js";
 import { ConfigError } from "../src/config.js";
 import { MockSignalK, setNode } from "./mocks.js";
@@ -88,7 +88,7 @@ describe("demo HTTP API", () => {
     expect(h.json()).toMatchObject({ status: "ok", mode: "demo" });
     const r = await james.app.inject({ url: "/api/v1/health/ready" });
     expect(r.statusCode).toBe(200);
-    expect(r.json()).toMatchObject({ status: "ready", database: "ok", schemaVersion: 1 });
+    expect(r.json()).toMatchObject({ status: "ready", database: "ok", schemaVersion: SCHEMA_VERSION, journal: "not_configured", newsletter: "local" });
     expect(h.headers["content-security-policy"]).toContain("default-src 'self'");
     expect(h.headers["x-frame-options"]).toBe("DENY");
     const cfg = (await james.app.inject({ url: "/api/v1/config" })).json();

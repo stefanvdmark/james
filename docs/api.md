@@ -14,7 +14,21 @@ Without it they return `401`.
 | --- | --- | --- |
 | GET | `/health` | Liveness: `{status, mode, version, uptimeSec}` |
 | GET | `/health/ready` | Readiness: database check, schema version, source status (reported, not required), AI availability. 503 if the DB fails. |
-| GET | `/config` | `PublicConfig`: mode, version, AI availability + reason, waitlist enabled, operator details, OpenCPN link (onboard), demo scenarios |
+| GET | `/config` | `PublicConfig`: mode, version, AI availability + reason, waitlist enabled, operator details, OpenCPN link (onboard), `newsletter.confirmationEmail`, demo scenarios |
+
+Readiness also reports `journal` (`ok` · `not_configured` · `unavailable`) and `newsletter`
+(`local` · `brevo` · `misconfigured` · `invalid`) in demo mode — no counts, addresses or secrets.
+
+## Public content (demo/public mode only)
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/content/roadmap` | `PublicRoadmap` from `content/roadmap.json`; `relatedPost` only for articles published for James |
+| GET | `/content/articles?limit=1..6` | `{status, stale, articles: ArticleSummary[]}` — latest published James articles |
+
+Server-rendered HTML (outside `/api`): `/our-story`, `/roadmap`, `/blog` (`?page=`, `?category=`),
+`/blog/<slug>` (404 when unknown/unpublished, 503 when the CMS is unreachable and nothing is cached),
+`/blog/rss.xml`, `/sitemap.xml`, `/robots.txt`.
 
 ## Demo mode only (404 in onboard mode)
 

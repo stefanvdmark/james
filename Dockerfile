@@ -14,7 +14,9 @@ ARG NODE_VERSION=24.23.0
 # ---------------------------------------------------------------------------
 FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-bookworm-slim AS build
 WORKDIR /src
-RUN npm install -g pnpm@10.28.0 --no-fund --no-audit
+RUN --mount=type=secret,id=extra_ca,required=false \
+    if [ -f /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi; \
+    npm install -g pnpm@10.28.0 --no-fund --no-audit
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc tsconfig.base.json ./
 COPY apps/core/package.json apps/core/
 COPY apps/dashboard/package.json apps/dashboard/
@@ -35,7 +37,9 @@ RUN pnpm --filter @james/site --filter @james/dashboard build && pnpm --filter @
 # ---------------------------------------------------------------------------
 FROM node:${NODE_VERSION}-bookworm AS deps
 WORKDIR /src
-RUN npm install -g pnpm@10.28.0 --no-fund --no-audit
+RUN --mount=type=secret,id=extra_ca,required=false \
+    if [ -f /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi; \
+    npm install -g pnpm@10.28.0 --no-fund --no-audit
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY apps/core/package.json apps/core/
 COPY apps/dashboard/package.json apps/dashboard/
@@ -50,7 +54,7 @@ RUN --mount=type=secret,id=extra_ca,required=false \
 # 3. Runtime
 # ---------------------------------------------------------------------------
 FROM node:${NODE_VERSION}-bookworm-slim AS runtime
-ARG JAMES_VERSION=0.1.0
+ARG JAMES_VERSION=0.2.0
 ARG VCS_REF=unknown
 LABEL org.opencontainers.image.title="James" \
       org.opencontainers.image.description="James — onboard boat companion by Rumbline (demo and onboard modes)" \
@@ -64,6 +68,7 @@ ENV NODE_ENV=production \
     JAMES_PORT=8080 \
     JAMES_DATA_DIR=/data \
     JAMES_FIXTURES_DIR=/app/fixtures \
+    JAMES_CONTENT_DIR=/app/content \
     JAMES_STATIC_DIR=/app/public
 
 WORKDIR /app
@@ -71,6 +76,8 @@ COPY --from=deps /out/node_modules ./node_modules
 COPY --from=build /src/apps/core/dist ./dist
 COPY --from=build /src/apps/core/public ./public
 COPY --from=build /src/fixtures ./fixtures
+# Story, roadmap and starter drafts (version-controlled content; see docs/content-workflow.md).
+COPY content ./content
 RUN mkdir -p /data && chown node:node /data
 
 USER node

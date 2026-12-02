@@ -15,12 +15,16 @@ export default defineConfig({
         main: resolve(import.meta.dirname, "index.html"),
         privacy: resolve(import.meta.dirname, "privacy/index.html"),
         notFound: resolve(import.meta.dirname, "404.html"),
+        content: resolve(import.meta.dirname, "content.html"),
       },
     },
   },
   server: {
     port: 5173,
     strictPort: true,
-    proxy: { "/api": { target: core } },
+    // Server-rendered pages come from James Core; the shell's script is then served by Vite.
+    proxy: Object.fromEntries(
+      ["/api", "/our-story", "/roadmap", "/blog", "/sitemap.xml", "/robots.txt"].map((p) => [p, { target: core }]),
+    ),
   },
 });
