@@ -1,0 +1,471 @@
+import fs from "node:fs";
+import http, { type IncomingMessage, type ServerResponse } from "node:http";
+import path from "node:path";
+import type { Duplex } from "node:stream";
+import { WebSocketServer, type WebSocket } from "ws";
+import {
+  DEMO_SCENARIOS,
+  resolveAppUrl,
+  type AppDefinition,
+  type AppStatus,
+  type Capabilities,
+  type DemoScenario,
+  type StreamMessage,
+} from "@james/marine";
+import { VesselModeSchema, type AppConfig } from "@james/marine/schema";
+import type { LoadedConfig } from "./config.js";
+import { DataHub } from "./hub.js";
+import { DemoFeeds } from "./demo.js";
+import { SignalKAdapter } from "./adapters/signalk.js";
+import { HomeAssistantAdapter } from "./adapters/homeassistant.js";
+import type { Logger } from "./adapters/common.js";
+import { StateStore } from "./persist.js";
+import { Limiter, Sessions, verifyPassword } from "./auth.js";
+import { VncProxy } from "./vnc.js";
+import { collectHealth } from "./system.js";
+import { Cached, probeHttp, probeTcp } from "./probes.js";
+
+export const VERSION = "0.3.0";
+export const SESSION_COOKIE = "james_session";
+const MAX_BODY = 64 * 1024;
+const MAX_STREAMS = 32;
+
+export interface AppOptions extends LoadedConfig {
+  log: Logger;
+  clock?: () => number;
+  /** Start upstream adapters (false in tests that drive adapters manually). */
+  startAdapters?: boolean;
+}
+
+export interface JamesServer {
+  server: http.Server;
+  live: DataHub;
+  demo: DemoFeeds;
+  store: StateStore;
+  signalk: SignalKAdapter | null;
+  homeassistant: HomeAssistantAdapter | null;
+  vnc: VncProxy | null;
+  close(): Promise<void>;
+}
+
+const MIME: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".woff2": "font/woff2",
+  ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json",
+  ".ico": "image/x-icon",
+  ".txt": "text/plain; charset=utf-8",
+};
+
+function parseCookies(header: string | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const part of (header ?? "").split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+
+export function createJamesServer(o: AppOptions): JamesServer {
+  const { config, secrets, mapping, log } = o;
+  const clock = o.clock ?? Date.now;
+  const store = new StateStore(o.dataDir, clock);
+  const live = new DataHub("live", mapping.bindings, { clock });
+  const demo = new DemoFeeds(clock);
+  const sessions = new Sessions(config.auth.sessionHours * 3600_000, clock);
+  const loginLimiter = new Limiter(10, 15 * 60_000, clock);
+
+  const signalk =
+    config.signalk.enabled && mapping.signalk.size
+      ? new SignalKAdapter({ url: config.signalk.url, token: secrets.signalkToken ?? null, bindings: mapping.signalk, metrics: mapping.metrics, hub: live, log, clock })
+      : null;
+  if (!signalk) live.setSource({ id: "signalk", label: "Signal K", state: "not_configured", lastMessageAt: null, detail: "Signal K integration is disabled." });
+  const homeassistant =
+    config.homeassistant.enabled && mapping.homeassistant.size
+      ? new HomeAssistantAdapter({ url: config.homeassistant.url, token: secrets.homeassistantToken ?? null, bindings: mapping.homeassistant, metrics: mapping.metrics, hub: live, log, clock })
+      : null;
+  if (!homeassistant) {
+    live.setSource({ id: "homeassistant", label: "Home Assistant", state: "not_configured", lastMessageAt: null, detail: "No Home Assistant entities are mapped." });
+  }
+
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024, perMessageDeflate: false });
+  const vncWss = new WebSocketServer({
+    noServer: true,
+    maxPayload: 1024 * 1024,
+    perMessageDeflate: false,
+    handleProtocols: (protocols) => (protocols.has("binary") ? "binary" : false),
+  });
+  const vnc = config.vnc.enabled ? new VncProxy(config.vnc.upstream, config.vnc.maxClients, vncWss, log) : null;
+
+  let streams = 0;
+
+  // --- request helpers ---------------------------------------------------
+
+  const forwarded = (req: IncomingMessage, name: string) => {
+    if (!config.server.trustProxy) return undefined;
+    const v = req.headers[name];
+    return typeof v === "string" ? v.split(",")[0]!.trim() : undefined;
+  };
+  const requestProto = (req: IncomingMessage) => forwarded(req, "x-forwarded-proto") ?? ((req.socket as { encrypted?: boolean }).encrypted ? "https" : "http");
+  const requestHost = (req: IncomingMessage) => forwarded(req, "x-forwarded-host") ?? req.headers.host ?? "localhost";
+  const requestHostname = (req: IncomingMessage) => {
+    try {
+      return new URL(`http://${requestHost(req)}`).hostname;
+    } catch {
+      return "localhost";
+    }
+  };
+
+  const allowedOrigins = new Set(config.server.allowedOrigins.map((u) => new URL(u).origin));
+  const originAllowed = (req: IncomingMessage): boolean => {
+    const origin = req.headers.origin;
+    if (!origin) return false;
+    if (allowedOrigins.has(origin)) return true;
+    try {
+      const o2 = new URL(origin);
+      // Same host as the one the browser used to reach James (any scheme the proxy terminated).
+      return o2.host === requestHost(req) || o2.host === req.headers.host;
+    } catch {
+      return false;
+    }
+  };
+
+  const authenticated = (req: IncomingMessage) => config.auth.mode === "none" || sessions.valid(parseCookies(req.headers.cookie)[SESSION_COOKIE]);
+
+  const securityHeaders = (req: IncomingMessage, res: ServerResponse) => {
+    const host = requestHost(req);
+    const hostname = requestHostname(req);
+    const frameSrc = new Set<string>();
+    for (const a of config.apps) {
+      if (a.embed === "iframe" && a.launch.type === "url") {
+        try {
+          frameSrc.add(new URL(resolveAppUrl(a.launch.url, { hostname, protocol: requestProto(req) })).origin);
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+    res.setHeader(
+      "Content-Security-Policy",
+      [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:",
+        "font-src 'self'",
+        `connect-src 'self' ws://${host} wss://${host}`,
+        `frame-src ${frameSrc.size ? [...frameSrc].join(" ") : "'none'"}`,
+        "frame-ancestors 'self'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+      ].join("; "),
+    );
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "same-origin");
+    res.setHeader("X-Frame-Options", "SAMEORIGIN");
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), fullscreen=(self)");
+  };
+
+  const json = (res: ServerResponse, status: number, body: unknown) => {
+    const data = JSON.stringify(body);
+    res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Content-Length": Buffer.byteLength(data) });
+    res.end(data);
+  };
+  const fail = (res: ServerResponse, status: number, error: string, message: string) => json(res, status, { error, message });
+
+  const readBody = (req: IncomingMessage): Promise<unknown> =>
+    new Promise((resolve, reject) => {
+      if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) return reject(Object.assign(new Error("JSON required"), { status: 415 }));
+      let size = 0;
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => {
+        size += c.length;
+        if (size > MAX_BODY) {
+          reject(Object.assign(new Error("Too large"), { status: 413 }));
+          req.destroy();
+        } else chunks.push(c);
+      });
+      req.on("end", () => {
+        try {
+          resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"));
+        } catch {
+          reject(Object.assign(new Error("Invalid JSON"), { status: 400 }));
+        }
+      });
+      req.on("error", reject);
+    });
+
+  // --- applications -----------------------------------------------------
+
+  const appDefs: AppDefinition[] = config.apps.map((a: AppConfig) => ({
+    id: a.id,
+    name: a.name,
+    description: a.description,
+    icon: a.icon,
+    category: a.category,
+    tier: a.tier,
+    launch: a.launch,
+    embed: a.embed,
+    probed: Boolean(a.probe),
+    alternateUrl: a.alternateUrl,
+    alternateLabel: a.alternateLabel,
+  }));
+  const appStatus = new Cached<AppStatus[]>(20_000, async () =>
+    Promise.all(
+      config.apps.map(async (a): Promise<AppStatus> => {
+        const p = a.probe;
+        let r: Awaited<ReturnType<typeof probeHttp>> | null = null;
+        if (a.launch.type === "desktop" || a.embed === "vnc") {
+          r = vnc ? await probeVnc() : { state: "down", detail: "Remote desktop is disabled", latencyMs: null };
+        } else if (p?.type === "http" && p.url) r = await probeHttp(p.url);
+        else if (p?.type === "tcp" && p.host && p.port) r = await probeTcp(p.host, p.port);
+        return {
+          id: a.id,
+          availability: r === null ? "unknown" : r.state === "up" ? "available" : "unavailable",
+          checkedAt: new Date(clock()).toISOString(),
+          detail: r?.detail ?? null,
+        };
+      }),
+    ),
+  );
+  const probeVnc = async () => {
+    const u = new URL(config.vnc.upstream.replace(/^ws/, "http"));
+    return probeTcp(u.hostname, Number(u.port || (u.protocol === "https:" ? 443 : 80)));
+  };
+
+  const capabilities = (): Capabilities => {
+    const b = mapping.bindings;
+    const has = (prefix: string) => Object.keys(b).some((id) => id.startsWith(prefix));
+    return {
+      signalk: Boolean(signalk),
+      homeassistant: Boolean(homeassistant && secrets.homeassistantToken),
+      vnc: Boolean(vnc),
+      freeboard: config.apps.some((a) => a.id === "freeboard-sk"),
+      anchorAlarm: config.apps.some((a) => a.id === "anchor-alarm") || has("navigation.anchor"),
+      energy: has("energy."),
+      climate: has("climate."),
+      water: has("water."),
+      demo: config.demo.enabled,
+      control: false,
+    };
+  };
+
+  const health = new Cached(5_000, () => collectHealth(config, { version: VERSION, clients: streams }));
+
+  // --- static files -----------------------------------------------------
+
+  const staticRoot = path.resolve(o.staticDir);
+  const serveStatic = (req: IncomingMessage, res: ServerResponse, urlPath: string) => {
+    let rel = decodeURIComponent(urlPath);
+    if (rel.includes("\0")) return fail(res, 400, "bad_request", "Invalid path.");
+    const isAsset = /^\/(assets|fonts)\//.test(rel) || /\.(svg|png|ico|webmanifest|txt)$/.test(rel);
+    if (!isAsset) rel = "/index.html"; // SPA routes
+    const file = path.resolve(staticRoot, "." + rel);
+    if (!file.startsWith(staticRoot + path.sep)) return fail(res, 404, "not_found", "Not found.");
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+      if (rel === "/index.html") {
+        res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8" });
+        return res.end("The James interface has not been built. Run: pnpm build:marine");
+      }
+      return fail(res, 404, "not_found", "Not found.");
+    }
+    const type = MIME[path.extname(file)] ?? "application/octet-stream";
+    const headers: Record<string, string> = {
+      "Content-Type": type,
+      "Cache-Control": rel.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache",
+    };
+    let body = file;
+    if (/\bgzip\b/.test(String(req.headers["accept-encoding"] ?? "")) && fs.existsSync(file + ".gz")) {
+      body = file + ".gz";
+      headers["Content-Encoding"] = "gzip";
+      headers["Vary"] = "Accept-Encoding";
+    }
+    headers["Content-Length"] = String(fs.statSync(body).size);
+    res.writeHead(200, headers);
+    if (req.method === "HEAD") return res.end();
+    fs.createReadStream(body).pipe(res);
+  };
+
+  // --- routes -----------------------------------------------------------
+
+  const handle = async (req: IncomingMessage, res: ServerResponse) => {
+    securityHeaders(req, res);
+    const url = new URL(req.url ?? "/", "http://james.local");
+    const p = url.pathname;
+    const method = req.method ?? "GET";
+
+    if (!p.startsWith("/api/")) {
+      if (method !== "GET" && method !== "HEAD") return fail(res, 405, "method_not_allowed", "Method not allowed.");
+      return serveStatic(req, res, p);
+    }
+    if (method !== "GET" && method !== "HEAD" && !originAllowed(req)) return fail(res, 403, "forbidden_origin", "Cross-origin request rejected.");
+
+    if (p === "/api/v1/health" && method === "GET") return json(res, 200, { status: "ok", version: VERSION });
+    if (p === "/api/v1/session" && method === "GET") {
+      return json(res, 200, { authRequired: config.auth.mode === "password", authenticated: authenticated(req) });
+    }
+    if (p === "/api/v1/session/login" && method === "POST") {
+      const ip = forwarded(req, "x-forwarded-for") ?? req.socket.remoteAddress ?? "?";
+      if (!loginLimiter.take(ip)) return fail(res, 429, "rate_limited", "Too many attempts. Wait 15 minutes.");
+      const body = (await readBody(req)) as { password?: unknown };
+      if (config.auth.mode === "none") return json(res, 200, { authenticated: true });
+      if (typeof body.password !== "string" || body.password.length > 1024 || !verifyPassword(body.password, secrets.passwordHash!)) {
+        return fail(res, 401, "invalid_credentials", "That password is not correct.");
+      }
+      const token = sessions.create();
+      const secure = requestProto(req) === "https" ? "; Secure" : "";
+      res.setHeader("Set-Cookie", `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${config.auth.sessionHours * 3600}${secure}`);
+      return json(res, 200, { authenticated: true });
+    }
+    if (p === "/api/v1/session/logout" && method === "POST") {
+      sessions.revoke(parseCookies(req.headers.cookie)[SESSION_COOKIE]);
+      res.setHeader("Set-Cookie", `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`);
+      return json(res, 200, { authenticated: false });
+    }
+
+    if (!authenticated(req)) return fail(res, 401, "unauthenticated", "Please sign in.");
+
+    if (p === "/api/v1/bootstrap" && method === "GET") {
+      return json(res, 200, {
+        version: VERSION,
+        vessel: config.vessel,
+        auth: { mode: config.auth.mode },
+        capabilities: capabilities(),
+        apps: appDefs,
+        metrics: [...mapping.metrics.values()],
+        bindings: mapping.bindings,
+        mode: store.mode,
+        layouts: { helm: store.layout("helm"), overview: store.layout("overview") },
+        vnc: { enabled: Boolean(vnc), label: config.vnc.label },
+        demo: { enabled: config.demo.enabled, scenarios: DEMO_SCENARIOS },
+        serverTime: clock(),
+      });
+    }
+    if (p === "/api/v1/system" && method === "GET") return json(res, 200, await health.get());
+    if (p === "/api/v1/apps/status" && method === "GET") return json(res, 200, { apps: await appStatus.get() });
+    if (p === "/api/v1/mode") {
+      if (method === "GET") return json(res, 200, store.mode);
+      if (method === "PUT") {
+        const body = (await readBody(req)) as { mode?: unknown };
+        const m = VesselModeSchema.safeParse(body.mode);
+        if (!m.success) return fail(res, 400, "bad_request", "Unknown vessel mode.");
+        const state = store.setMode(m.data);
+        log.info({ area: "mode", mode: m.data }, "Vessel operating mode changed");
+        return json(res, 200, state);
+      }
+    }
+    const lm = p.match(/^\/api\/v1\/layouts\/(helm|overview)$/);
+    if (lm) {
+      const kind = lm[1] as "helm" | "overview";
+      if (method === "GET") return json(res, 200, store.layout(kind));
+      if (method === "PUT") {
+        const body = (await readBody(req)) as { id?: unknown };
+        if (body.id !== kind) return fail(res, 400, "bad_request", "Layout id does not match the URL.");
+        try {
+          return json(res, 200, store.saveLayout(body));
+        } catch {
+          return fail(res, 400, "bad_request", "Invalid layout.");
+        }
+      }
+      if (method === "DELETE") return json(res, 200, store.resetLayout(kind));
+    }
+    if (p === "/api/v1/homeassistant/entities" && method === "GET") {
+      if (!homeassistant) return fail(res, 409, "not_configured", "Home Assistant is not configured.");
+      try {
+        return json(res, 200, { entities: await homeassistant.discover() });
+      } catch (err) {
+        return fail(res, 503, "unavailable", (err as Error).message);
+      }
+    }
+    return fail(res, 404, "not_found", "Not found.");
+  };
+
+  const server = http.createServer((req, res) => {
+    handle(req, res).catch((err: Error & { status?: number }) => {
+      if (res.headersSent) return res.destroy();
+      if (err.status && err.status < 500) return fail(res, err.status, "bad_request", err.message);
+      log.warn({ area: "http", error: err.message }, "Request failed");
+      fail(res, 500, "internal_error", "Something went wrong.");
+    });
+  });
+  server.headersTimeout = 15_000;
+  server.requestTimeout = 30_000;
+
+  // --- WebSockets -------------------------------------------------------
+
+  const reject = (socket: Duplex, code: number, text: string) => {
+    socket.end(`HTTP/1.1 ${code} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+  };
+
+  server.on("upgrade", (req, socket, head) => {
+    const url = new URL(req.url ?? "/", "http://james.local");
+    if (!originAllowed(req)) return reject(socket, 403, "Forbidden");
+    if (!authenticated(req)) return reject(socket, 401, "Unauthorized");
+    if (url.pathname === "/api/v1/vnc") {
+      if (!vnc) return reject(socket, 404, "Not Found");
+      return vnc.handleUpgrade(req, socket, head);
+    }
+    if (url.pathname !== "/api/v1/stream") return reject(socket, 404, "Not Found");
+    if (streams >= MAX_STREAMS) return reject(socket, 429, "Too Many Requests");
+    const feed = url.searchParams.get("feed") === "demo" ? "demo" : "live";
+    if (feed === "demo" && !config.demo.enabled) return reject(socket, 403, "Forbidden");
+    const scenarioParam = url.searchParams.get("scenario");
+    const scenario: DemoScenario = DEMO_SCENARIOS.some((s) => s.id === scenarioParam) ? (scenarioParam as DemoScenario) : "sailing";
+    wss.handleUpgrade(req, socket, head, (ws) => attachStream(ws, feed === "demo" ? demo.hub(scenario) : live));
+  });
+
+  const attachStream = (ws: WebSocket, hub: DataHub) => {
+    streams++;
+    const send = (m: StreamMessage) => {
+      // Drop updates for clients that cannot keep up (slow remote link); the next delta catches up.
+      if (ws.readyState === ws.OPEN && ws.bufferedAmount < 512 * 1024) ws.send(JSON.stringify(m));
+    };
+    send(hub.snapshot());
+    const unsubscribe = hub.subscribe(send);
+    const heartbeat = setInterval(() => send({ type: "heartbeat", serverTime: clock() }), 10_000);
+    heartbeat.unref?.();
+    ws.on("message", () => {
+      /* the stream is server → browser only */
+    });
+    ws.on("close", () => {
+      streams--;
+      unsubscribe();
+      clearInterval(heartbeat);
+    });
+    ws.on("error", () => ws.terminate());
+  };
+
+  if (o.startAdapters !== false) {
+    signalk?.start();
+    homeassistant?.start();
+  }
+  const sweep = setInterval(() => sessions.sweep(), 3600_000);
+  sweep.unref();
+
+  return {
+    server,
+    live,
+    demo,
+    store,
+    signalk,
+    homeassistant,
+    vnc,
+    async close() {
+      clearInterval(sweep);
+      await signalk?.stop();
+      await homeassistant?.stop();
+      demo.stop();
+      live.stop();
+      for (const c of wss.clients) c.terminate();
+      for (const c of vncWss.clients) c.terminate();
+      const closed = new Promise<void>((r) => server.close(() => r()));
+      server.closeAllConnections?.();
+      await closed;
+    },
+  };
+}

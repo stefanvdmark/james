@@ -1,0 +1,73 @@
+{
+  "schema": "james.layout",
+  "version": 1,
+  "id": "overview",
+  "name": "Overview",
+  "kind": "overview",
+  "profile": "custom",
+  "widgets": [
+    {
+      "id": "vessel",
+      "type": "status",
+      "enabled": true,
+      "size": "l",
+      "options": {
+        "card": "vessel"
+      }
+    },
+    {
+      "id": "quickActions",
+      "type": "status",
+      "enabled": true,
+      "size": "m",
+      "options": {
+        "card": "quickActions"
+      }
+    },
+    {
+      "id": "energy",
+      "type": "status",
+      "enabled": true,
+      "size": "m",
+      "options": {
+        "card": "energy"
+      }
+    },
+    {
+      "id": "climate",
+      "type": "status",
+      "enabled": true,
+      "size": "m",
+      "options": {
+        "card": "climate"
+      }
+    },
+    {
+      "id": "anchor",
+      "type": "status",
+      "enabled": true,
+      "size": "m",
+      "options": {
+        "card": "anchor"
+      }
+    },
+    {
+      "id": "connectivity",
+      "type": "status",
+      "enabled": true,
+      "size": "m",
+      "options": {
+        "card": "connectivity"
+      }
+    },
+    {
+      "id": "system",
+      "type": "status",
+      "enabled": true,
+      "size": "m",
+      "options": {
+        "card": "system"
+      }
+    }
+  ]
+}

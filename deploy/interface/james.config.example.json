@@ -1,0 +1,143 @@
+{
+  "$comment": "James marine interface — deployment configuration for the OpenPlotter Raspberry Pi. Copy to /etc/james-interface/james.config.json. No secrets here: tokens and the password hash live in secrets.json (mode 600). URLs with {hostname} are completed in the browser with the address James was opened on, so the same file works on the boat LAN and over Tailscale.",
+  "vessel": { "name": "My boat", "type": "Sailing yacht" },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8090,
+    "allowedOrigins": [],
+    "trustProxy": false
+  },
+  "auth": { "mode": "password", "sessionHours": 720 },
+  "signalk": { "enabled": true, "url": "http://127.0.0.1:3000" },
+  "homeassistant": { "enabled": true, "url": "http://127.0.0.1:8123" },
+  "vnc": {
+    "enabled": true,
+    "upstream": "ws://127.0.0.1:6080/websockify",
+    "maxClients": 4,
+    "label": "OpenPlotter desktop"
+  },
+  "mapping": {
+    "signalk": {
+      "useStandardPaths": true,
+      "metrics": {},
+      "exclude": []
+    },
+    "homeassistant": {
+      "metrics": {
+        "climate.saloon.temperature": { "entityId": "sensor.saloon_climate_temperature", "staleAfterSec": 3600 },
+        "climate.saloon.humidity": { "entityId": "sensor.saloon_climate_humidity", "staleAfterSec": 3600 }
+      }
+    },
+    "extraMetrics": []
+  },
+  "apps": [
+    {
+      "id": "opencpn",
+      "name": "OpenCPN",
+      "description": "Chartplotter running on the boat desktop. Shown in Helm Mode; open the full desktop for menus and settings.",
+      "icon": "compass",
+      "category": "navigation",
+      "tier": "everyday",
+      "launch": { "type": "desktop", "note": "Runs on the shared boat desktop" },
+      "embed": "vnc"
+    },
+    {
+      "id": "freeboard-sk",
+      "name": "Freeboard-SK",
+      "description": "Browser chartplotter served by Signal K. Works on any device without the desktop.",
+      "icon": "map",
+      "category": "navigation",
+      "tier": "everyday",
+      "launch": { "type": "url", "url": "http://{hostname}:3000/@signalk/freeboard-sk/" },
+      "embed": "iframe",
+      "probe": { "type": "http", "url": "http://127.0.0.1:3000/@signalk/freeboard-sk/" }
+    },
+    {
+      "id": "anchor-alarm",
+      "name": "Anchor Alarm",
+      "description": "Hoeken's Anchor Alarm (Signal K plugin): drop, raise and configure the anchor watch.",
+      "icon": "anchor",
+      "category": "navigation",
+      "tier": "everyday",
+      "launch": { "type": "url", "url": "http://{hostname}:3000/hoekens-anchor-alarm/" },
+      "embed": "iframe",
+      "probe": { "type": "http", "url": "http://127.0.0.1:3000/hoekens-anchor-alarm/" }
+    },
+    {
+      "id": "home-assistant",
+      "name": "Home Assistant",
+      "description": "Smart-boat devices, sensors and automations.",
+      "icon": "home",
+      "category": "smart-boat",
+      "tier": "everyday",
+      "launch": { "type": "url", "url": "http://{hostname}:8123/" },
+      "embed": "none",
+      "probe": { "type": "http", "url": "http://127.0.0.1:8123/manifest.json" }
+    },
+    {
+      "id": "remote-desktop",
+      "name": "Remote Desktop",
+      "description": "The full shared boat desktop (OpenPlotter, OpenCPN menus) inside James.",
+      "icon": "monitor",
+      "category": "system",
+      "tier": "everyday",
+      "launch": { "type": "desktop" },
+      "embed": "vnc",
+      "alternateUrl": "https://openplotter.tail35e7af.ts.net/vnc.html",
+      "alternateLabel": "Existing noVNC page"
+    },
+    {
+      "id": "signalk",
+      "name": "Signal K",
+      "description": "Signal K server administration: data connections, plugins, security.",
+      "icon": "gauge",
+      "category": "system",
+      "tier": "advanced",
+      "launch": { "type": "url", "url": "http://{hostname}:3000/admin/" },
+      "embed": "none",
+      "probe": { "type": "http", "url": "http://127.0.0.1:3000/signalk" }
+    },
+    {
+      "id": "zigbee2mqtt",
+      "name": "Zigbee2MQTT",
+      "description": "Zigbee network and device pairing (Sonoff ZBDongle-E).",
+      "icon": "radio",
+      "category": "smart-boat",
+      "tier": "advanced",
+      "launch": { "type": "url", "url": "http://{hostname}:8099/" },
+      "embed": "none",
+      "probe": { "type": "http", "url": "http://127.0.0.1:8099/" }
+    },
+    {
+      "id": "openplotter",
+      "name": "OpenPlotter",
+      "description": "OpenPlotter settings (serial, CAN, GPIO, Signal K installer). Desktop application — opened through the remote desktop.",
+      "icon": "settings",
+      "category": "system",
+      "tier": "advanced",
+      "launch": { "type": "desktop", "note": "Desktop application" },
+      "embed": "vnc"
+    }
+  ],
+  "system": {
+    "storage": [
+      { "mount": "/", "label": "NVMe (root)" },
+      { "mount": "/boot/firmware", "label": "microSD (boot)" }
+    ],
+    "services": [
+      { "id": "signalk", "name": "Signal K", "kind": "http", "url": "http://127.0.0.1:3000/signalk" },
+      { "id": "home-assistant", "name": "Home Assistant", "kind": "http", "url": "http://127.0.0.1:8123/manifest.json" },
+      { "id": "zigbee2mqtt", "name": "Zigbee2MQTT", "kind": "http", "url": "http://127.0.0.1:8099/" },
+      { "id": "mosquitto", "name": "Mosquitto MQTT", "kind": "tcp", "host": "127.0.0.1", "port": 1883 },
+      { "id": "tigervnc", "name": "TigerVNC", "kind": "tcp", "host": "127.0.0.1", "port": 5901 },
+      { "id": "websockify", "name": "noVNC / websockify", "kind": "tcp", "host": "127.0.0.1", "port": 6080 },
+      { "id": "realvnc", "name": "RealVNC", "kind": "tcp", "host": "127.0.0.1", "port": 5900 },
+      { "id": "james-novnc", "name": "james-novnc.service", "kind": "systemd", "unit": "james-novnc.service" },
+      { "id": "tailscaled", "name": "tailscaled.service", "kind": "systemd", "unit": "tailscaled.service" },
+      { "id": "docker", "name": "docker.service", "kind": "systemd", "unit": "docker.service" }
+    ],
+    "internetProbe": { "host": "1.1.1.1", "port": 443 },
+    "tailscaleInterface": true
+  },
+  "demo": { "enabled": true }
+}

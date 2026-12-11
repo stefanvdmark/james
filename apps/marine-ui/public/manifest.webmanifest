@@ -1,0 +1,11 @@
+{
+  "name": "James",
+  "short_name": "James",
+  "description": "James by Rumbline — onboard marine interface",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#050f1a",
+  "theme_color": "#050f1a",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

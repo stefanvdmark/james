@@ -1,0 +1,107 @@
+{
+  "schema": "james.layout",
+  "version": 1,
+  "id": "helm",
+  "name": "Helm — Sailing",
+  "kind": "helm",
+  "profile": "sailing",
+  "helm": {
+    "split": "70/30",
+    "chartProvider": "opencpn-vnc"
+  },
+  "widgets": [
+    {
+      "id": "wind",
+      "type": "wind",
+      "enabled": true,
+      "size": "xl",
+      "options": {
+        "showTrue": true
+      }
+    },
+    {
+      "id": "sog",
+      "type": "numeric",
+      "metric": "navigation.speedOverGround",
+      "enabled": true,
+      "size": "m"
+    },
+    {
+      "id": "stw",
+      "type": "numeric",
+      "metric": "navigation.speedThroughWater",
+      "enabled": true,
+      "size": "m"
+    },
+    {
+      "id": "cog",
+      "type": "numeric",
+      "metric": "navigation.courseOverGroundTrue",
+      "enabled": true,
+      "size": "m"
+    },
+    {
+      "id": "hdg",
+      "type": "numeric",
+      "metric": "navigation.headingTrue",
+      "enabled": true,
+      "size": "m"
+    },
+    {
+      "id": "depth",
+      "type": "numeric",
+      "metric": "environment.depth.belowKeel",
+      "enabled": true,
+      "size": "m"
+    },
+    {
+      "id": "dbt",
+      "type": "numeric",
+      "metric": "environment.depth.belowTransducer",
+      "enabled": true,
+      "size": "m"
+    },
+    {
+      "id": "aws",
+      "type": "numeric",
+      "metric": "environment.wind.speedApparent",
+      "enabled": false,
+      "size": "m"
+    },
+    {
+      "id": "awa",
+      "type": "numeric",
+      "metric": "environment.wind.angleApparent",
+      "enabled": false,
+      "size": "m"
+    },
+    {
+      "id": "tws",
+      "type": "numeric",
+      "metric": "environment.wind.speedTrue",
+      "enabled": true,
+      "size": "m"
+    },
+    {
+      "id": "twa",
+      "type": "numeric",
+      "metric": "environment.wind.angleTrueWater",
+      "enabled": true,
+      "size": "m"
+    },
+    {
+      "id": "vmg",
+      "type": "numeric",
+      "metric": "performance.velocityMadeGood",
+      "enabled": false,
+      "size": "m"
+    },
+    {
+      "id": "hdgm",
+      "type": "numeric",
+      "metric": "navigation.headingMagnetic",
+      "enabled": false,
+      "size": "m"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+# James marine interface — systemd unit (installed by install.sh, enabled only with --enable
+# after testing). Runs as an unprivileged user with a read-only view of the system.
+[Unit]
+Description=James marine interface (by Rumbline)
+Documentation=file:///opt/james-interface/current/DEPLOYMENT.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=james
+Group=james
+EnvironmentFile=/etc/james-interface/james-interface.env
+WorkingDirectory=/opt/james-interface/current
+ExecStart=/usr/bin/env node /opt/james-interface/current/server.mjs
+Restart=on-failure
+RestartSec=5
+# Lower priority than navigation software (Signal K, OpenCPN) on the shared Pi.
+Nice=5
+MemoryHigh=160M
+MemoryMax=256M
+CPUQuota=60%
+# Hardening: no privileges, read-only system, writable state directory only.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+SystemCallArchitectures=native
+ReadWritePaths=/var/lib/james-interface
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target
