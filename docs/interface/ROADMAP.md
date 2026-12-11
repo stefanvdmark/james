@@ -19,6 +19,65 @@ the boat needs next; nothing here is promised by date.
 6. **Alarm feed**: show active Signal K notifications (not only the anchor) with severity,
    read-only.
 
+## Production readiness — James Factory & Provisioning (P0 for commercial launch)
+
+Treat the current reference Pi as an engineering prototype, not a production image to clone
+blindly. The deliverable is a reproducible, versioned factory image and an idempotent provisioning
+process that can commission device #2, #3 and #100 without repeating manual terminal steps.
+Start capturing the current working configuration now, in parallel with field deployment; complete
+and validate the factory process before shipping customer units.
+
+### Milestones
+
+1. **Configuration as code / reference inventory** — document and encode the OS and firmware
+   versions, boot/NVMe layout, packages, OpenPlotter/MacArthur overlays and power settings,
+   Signal K and plugins, OpenCPN, Docker/Compose and pinned container images, Home Assistant,
+   Mosquitto, Zigbee2MQTT, TigerVNC/noVNC, James and service/autostart configuration. Capture
+   dependencies, ordering and known workarounds. Keep hardware profiles and vessel settings
+   separate. Export sanitized templates, never live customer data, credentials or identities.
+2. **Idempotent bootstrap and factory image** — build from a clean supported base using
+   version-controlled scripts/roles, pinned inputs and a documented ARM64 hardware profile.
+   Automate package installation, directory ownership, service enablement, firewall/default
+   exposure, configuration validation and release installation. Support the current SD boot +
+   NVMe root layout or a validated alternative; do not assume one disk layout fits every unit.
+   Produce a versioned image, manifest, checksums and a flashing procedure; keep an auditable
+   source-of-truth rather than relying on a hand-maintained golden image.
+3. **Per-device first boot / commissioning** — generate unique device ID/hostname, machine ID,
+   SSH host keys, local secrets/passwords, MQTT credentials and any Zigbee network identity
+   required by the deployment. Ensure no inherited Tailscale state or enrollment keys, API
+   tokens, VNC passwords, personal Wi-Fi credentials, demo GPS data, vessel records or live
+   Zigbee pairings. Provision integration credentials locally through supported APIs or explicit
+   approval flows; no shared default passwords or embedded privileged tokens. Separate factory
+   checks from customer enrollment; use one-time, scoped remote-access enrollment if offered.
+4. **Customer setup wizard** — local-first discovery/access, secure initial account setup,
+   vessel name/profile, network and optional remote access, detection and confirmation of NMEA,
+   Victron, GNSS, Zigbee and cellular hardware, sensor/entity mapping and calibration. Provide
+   guided fallback for unsupported devices and manual permission steps. Hardware wiring, bus
+   termination, sensor pairing, offsets and safety-critical calibration/acceptance remain
+   vessel-specific; never enable physical control based solely on auto-discovery.
+5. **Factory acceptance tests** — automated smoke checks and a recorded per-unit QC report:
+   boot and restart, NVMe, temperature and memory/cgroups, service/API connectivity, unique
+   identity/credentials, VNC/Helm, no upstream internet dependency for local access, correct
+   MacArthur power/shutdown behavior and hardware-dependent tests. Validate on a second clean
+   Pi with no manual fixes outside the documented process, then repeat across multiple units.
+   Verify that two units can coexist on the same network without identity/credential collisions.
+6. **Release/update/recovery lifecycle** — extend CI to publish immutable versioned artifacts
+   and factory images with checksums/signatures, manifests and compatibility checks. Separate
+   OS/base updates from James application updates; preserve vessel configuration/state across
+   upgrades, support rollback, encrypted backups, restore to replacement hardware, and factory
+   reset that removes customer data and credentials. Test interrupted updates and power loss;
+   never automatically update or reboot during navigation. Keep a documented rescue path.
+7. **Production operations** — serialized inventory with hardware revision, image/release version
+   and QC result; secure provisioning workflow and support diagnostics with consent/redaction.
+   Measure hands-on factory setup time and customer onboarding time. Targets (not validated):
+   95–100% automated software installation, 5–10 minutes active factory configuration per unit,
+   no customer terminal commands for supported configurations.
+
+Also capture the first Pi field finding: James Helm/Remote Desktop stopped connecting while an
+old standalone noVNC tab was open; closing that tab restored access. Root cause is unconfirmed.
+Add concurrent-client and stale-session regression tests, clear connection errors, and explicit
+view-only vs interactive behavior; shared X11 input is not independent across clients.
+
 ## Later
 
 - **Profiles**: harbour / passage / night-watch layouts selected per device or by vessel mode
