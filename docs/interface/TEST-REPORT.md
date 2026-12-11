@@ -1,0 +1,113 @@
+# Test report — James marine interface v0.1 (2026-12-11)
+
+## Environment actually available
+
+The work was done in a cloud development container, **not on the boat**. The Raspberry Pi's
+Tailscale address (100.87.195.45) was not reachable from there, and no computer of the owner
+was attached, so the Pi itself could not be inspected. Everything below that says "bench" ran
+in the container (Ubuntu 24.04, x86_64, 4 vCPU), with real copies of the boat software where
+possible:
+
+| Component | Bench | Boat | Fidelity |
+| --- | --- | --- | --- |
+| Signal K server | 2.38.0 (npm), `--sample-nmea0183-data` | 2.38.0 | Same version; sample NMEA 0183 data instead of the boat's sensors; **security disabled** |
+| Hoeken's Anchor Alarm | 2.13.3 plugin, enabled, no anchor set | installed | Same plugin; anchor never dropped on the bench |
+| Freeboard-SK | 3.5.0 | installed | Same app |
+| OpenCPN | 5.8.4 on Xvfb 1280×800 + openbox | OpenPlotter desktop (X11) | Real OpenCPN, smaller desktop, first-run dialog open |
+| TigerVNC scraping server | x0vncserver 1.13.1 on 127.0.0.1:5901, VncAuth | same setup | Same software family |
+| websockify / noVNC | 0.10.0 / 1.3.0 on 127.0.0.1:6080 | Debian 12 packages, same versions | Same versions |
+| Home Assistant | **stand-in**: a small WebSocket server implementing auth, `subscribe_entities`, `get_states`, `ping` with `saloon_climate` entities | HA Container | Protocol-level stand-in, not real HA |
+| Node.js | 24.23 and 22.23 | Signal K's Node (version not checked) | Server bundle targets Node ≥ 18.17 |
+
+## Automated tests (`pnpm test`)
+
+180 tests in 16 files pass, 84 of them for the interface:
+
+- **packages/marine (46)** — unit conversions (kn, °, °C, %), formatting (P/S, T/M, 000–359,
+  DM positions, no negative zero), missing ≠ zero, Home Assistant unit handling (refuses
+  missing/wrong units), freshness (first sample aged from source time, replay after reconnect
+  ignored, out-of-order rejected, clock skew, stale per metric, disconnected source ⇒ stale),
+  mapping resolution (one authoritative source, overrides, `$source` filter, extra metrics,
+  validation of the example config), layouts (defaults valid, shipped JSON = built-in defaults,
+  schema rejects duplicates/wrong versions), demo simulator (deterministic, physically
+  plausible apparent wind and polar, anchored boat stays inside the radius, demo-tagged).
+- **apps/marine-server (38)** — Signal K adapter against a mock server (REST snapshot, explicit
+  subscription for mapped paths only, other vessels ignored, invalid/null values, `$source`
+  filter, token sent and `auth_failed` on rejection, reconnect and re-subscribe, unreachable
+  server, read-only: only subscriptions sent and only GET requests); Home Assistant adapter
+  against a mock (auth, `subscribe_entities` for mapped ids only, unit conversion,
+  unavailable state, `call_service` impossible, `auth_failed`, no connection without token,
+  discovery); HTTP API (auth required, wrong password, cookie flags, logout, rate limit,
+  cross-origin rejection, mode persistence with history, layout validation, CSP and frame
+  rules, path traversal); streams (unauthenticated and cross-origin upgrades rejected, live
+  Signal K data end to end, demo feed separate from live and never sent upstream); VNC proxy
+  (auth/origin checks, byte bridging, upstream not selectable, `maxClients`); config loader,
+  sessions, rate limiter, state store, data hub coalescing.
+
+`pnpm typecheck` and `pnpm lint` pass for all workspaces.
+
+## Bench end-to-end (Playwright, Chromium)
+
+James built and running from the bundle with **password sign-in**, connected to the bench
+Signal K, the HA stand-in and websockify → TigerVNC → OpenCPN:
+
+| Check | Result |
+| --- | --- |
+| Wrong James password rejected; session cookie `HttpOnly`, `SameSite=Strict` | pass |
+| Nothing secret in `localStorage` / `sessionStorage` | pass |
+| Helm: VNC password prompt, wrong VNC password → "Password not accepted", correct one → OpenCPN shown | pass |
+| VNC password not in URL or browser storage; asked again after reload | pass |
+| Splits 80/20, 70/30, 60/40 measured within 2 %; chart only; instruments only | pass |
+| Interactive toggle shows "input goes to the shared boat desktop"; view-only by default | pass |
+| Overview, Anchor, Systems, Apps, Settings, Remote Desktop render with live data | pass |
+| Demo mode: violet DEMO badges, demo instruments next to live chart labelled "Chart: live boat desktop · Instruments: demo", anchored scenario | pass |
+| Day and red-night themes; tablet landscape 1180×820; phone 390×844 (stacked Helm, bottom nav); kiosk `/helm?kiosk=1` | pass (visual check) |
+| Anchor Alarm web app and Freeboard-SK embedded (iframe) | pass |
+| Installer: fresh install, upgrade, `--previous` rollback, `--purge`; running as `james-interface` with the config in root-owned `/etc/james-interface` | pass (systemctl replaced by a stub: the container has no systemd) |
+| CLI: `set-password` (also with piped input), `set-ha-token`, `check-config`, `discover-ha`; `request-signalk-token` correctly reports that security is disabled | pass |
+
+Issues found and fixed during these runs: CLI prompts failed with piped input; installer
+aborted silently on a fresh install and mis-recorded the previous release; service user name
+could collide with an existing account; Signal K version probe omitted the token; demo anchor
+data read like a real watch; anchor status said "unknown" when the plugin simply had no anchor
+set.
+
+Expected console messages in the run: the 401 from the deliberate wrong password, the VNC
+authentication failure from the deliberate wrong VNC password, and a few "upstream closed"
+reconnects right after it — TigerVNC refuses new connections for a short time after a failed
+password (its blacklist); James retried with backoff and connected.
+
+## Resource usage (bench, x86_64)
+
+| Situation | James CPU | James RSS |
+| --- | --- | --- |
+| Idle, Signal K + HA connected (Node 24) | 0.6 % of one core | 112 MiB |
+| 3 live + 1 demo stream clients | 0.8 % | 112 MiB |
+| Helm open in a browser (VNC chart + instruments) | 0.7 % | 112 MiB |
+| Idle on Node 22 | — | 70 MiB |
+| Bare Node.js process for comparison | — | 43 MiB (Node 24), 36 MiB (Node 22) |
+
+- Stream traffic: ~5 KiB/s and ~4 messages/s per live client with Signal K's sample data
+  (250 ms coalescing); demo feed ~8 KiB/s.
+- VNC: James only forwards bytes; the cost is in TigerVNC encoding and the browser's decoding,
+  the same as the existing noVNC page. Quality presets (Settings) trade sharpness for bandwidth.
+- Browser: Helm page JS heap ~11 MiB. Download: 104 KiB gzip main bundle, 56 KiB gzip noVNC
+  chunk (only when a chart opens), 7 KiB CSS, Inter subsets as needed.
+- Release: 737 KiB tarball; `server.mjs` ~1 MB, no native modules, no `npm install` on the Pi.
+
+The systemd unit caps James at `CPUQuota=60%`, `MemoryHigh=160M`, `MemoryMax=256M`, `Nice=5`.
+Pi 5 (arm64) figures still need to be measured aboard.
+
+## Not validated (needs the boat)
+
+- The real Pi: Node version, port 8090 availability, `systemctl` checks, `/sys` power and
+  temperature readings, Tailscale detection, systemd hardening with the real kernel.
+- The boat's real Signal K data and **Signal K with security enabled** (token request approval
+  flow and WebSocket token use are covered by mock tests only).
+- Real Home Assistant: token, `subscribe_entities` on the installed HA version, and the actual
+  entity ids of `saloon_climate` (the example config's ids are an assumption).
+- The real OpenPlotter desktop resolution and RealVNC/TigerVNC coexistence; `james-vnc` /
+  `james-novnc` services; VNC performance over Tailscale from a tablet at sea.
+- Tailscale Serve on `:8443` and the HTTPS behaviour (Secure cookie, mixed-content fallback).
+- Victron BMV-712 and NMEA 2000 data (not connected yet).
+- Safari / iPadOS in particular (tested with Chromium only).
