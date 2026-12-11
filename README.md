@@ -23,6 +23,20 @@ The v0.1 milestone delivered:
   that always works.
 - **Docker image, Compose files** (demo + onboard), CI and a manual multi-arch release workflow.
 
+## Marine interface (v0.1, onboard)
+
+`apps/marine-server` + `apps/marine-ui` + `packages/marine` are the **James Unified Marine
+Interface**: a lightweight, read-only interface for the boat's Raspberry Pi that combines
+OpenCPN (via the existing VNC desktop), native Signal K instruments, Hoeken's Anchor Alarm
+status, Home Assistant sensors and the boat's applications. It is a separate service from the
+v0.2 product below. Start at [docs/interface/README.md](docs/interface/README.md); install on
+the Pi with [docs/interface/DEPLOYMENT.md](docs/interface/DEPLOYMENT.md).
+
+```bash
+pnpm build:marine      # build UI + server bundle
+pnpm package:marine    # release tarball for the Pi in dist/interface/
+```
+
 ## Quick start (local demo, no paid services)
 
 Requirements: Node.js **24.23.0** (see `.nvmrc`) and pnpm **10.28.0** (`corepack enable`).

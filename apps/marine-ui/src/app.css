@@ -1,0 +1,179 @@
+@import "tailwindcss";
+
+/*
+ * James marine design tokens. Three themes:
+ *   night (default)  dark navy and charcoal surfaces, minimal bright areas
+ *   day              high-contrast light theme for sunlight
+ *   red              night-vision red: everything rendered in dim reds
+ * Colour is reserved: red/green for port/starboard, amber/red for real warnings,
+ * violet exclusively for DEMO (simulated) data.
+ */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-true: var(--true);
+  --color-port: var(--port);
+  --color-stbd: var(--stbd);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-crit: var(--crit);
+  --color-demo: var(--demo);
+  --color-demo-bg: var(--demo-bg);
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:root,
+[data-theme="night"] {
+  color-scheme: dark;
+  --bg: #050d17;
+  --surface: #0a1726;
+  --surface-2: #0f2033;
+  --raised: #142a42;
+  --line: #1a3049;
+  --line-strong: #27476a;
+  --fg: #e4edf6;
+  --muted: #8ea4bb;
+  --faint: #56708b;
+  --accent: #4fd1c5;
+  --accent-fg: #04201d;
+  --true: #7cb7ff;
+  --port: #ff5b5b;
+  --stbd: #2fd27a;
+  --ok: #2fd27a;
+  --warn: #f5a524;
+  --crit: #ff4d4f;
+  --demo: #c79bff;
+  --demo-bg: #2a1747;
+  --chart-filter: none;
+}
+
+[data-theme="day"] {
+  color-scheme: light;
+  --bg: #e9eef3;
+  --surface: #ffffff;
+  --surface-2: #f3f6f9;
+  --raised: #ffffff;
+  --line: #d3dce6;
+  --line-strong: #a9b8c8;
+  --fg: #07182a;
+  --muted: #405468;
+  --faint: #6b7f93;
+  --accent: #00796f;
+  --accent-fg: #ffffff;
+  --true: #1f5fbf;
+  --port: #d0161b;
+  --stbd: #0b8a3e;
+  --ok: #0b8a3e;
+  --warn: #a35b00;
+  --crit: #c4141a;
+  --demo: #7a2fd6;
+  --demo-bg: #efe4ff;
+  --chart-filter: none;
+}
+
+[data-theme="red"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #0b0101;
+  --surface-2: #120202;
+  --raised: #180303;
+  --line: #2a0606;
+  --line-strong: #401010;
+  --fg: #d24a3f;
+  --muted: #8c2f28;
+  --faint: #5c1f1a;
+  --accent: #d24a3f;
+  --accent-fg: #000000;
+  --true: #a8392f;
+  --port: #ff3b2f;
+  --stbd: #b9463c;
+  --ok: #b9463c;
+  --warn: #e05a2b;
+  --crit: #ff2a1f;
+  --demo: #c2417a;
+  --demo-bg: #2b0614;
+  --chart-filter: grayscale(1) sepia(1) saturate(6) hue-rotate(-50deg) brightness(0.55);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "ss01" 1;
+}
+
+.cq {
+  container-type: size;
+}
+.cqi {
+  container-type: inline-size;
+}
+
+/* Instrument value sizes scale with the widget, not the viewport. */
+.inst-value {
+  font-size: clamp(1.6rem, min(30cqi, 52cqh), 6rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-weight: 650;
+}
+
+.demo-stripes {
+  background-image: repeating-linear-gradient(135deg, var(--demo-bg) 0 10px, transparent 10px 20px);
+}
+
+.chart-dim canvas {
+  filter: var(--chart-filter) brightness(0.7);
+}
+[data-theme="red"] .chart-tint canvas {
+  filter: var(--chart-filter);
+}
+
+.wind-rot {
+  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wind-rot {
+    transition: none;
+  }
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.safe-b {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.safe-t {
+  padding-top: env(safe-area-inset-top);
+}

@@ -17,7 +17,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["apps/dashboard/**/*.{ts,tsx}", "apps/site/**/*.{ts,tsx}"],
+    files: ["apps/dashboard/**/*.{ts,tsx}", "apps/site/**/*.{ts,tsx}", "apps/marine-ui/**/*.{ts,tsx}"],
     languageOptions: { globals: { ...globals.browser } },
     plugins: { "react-hooks": reactHooks },
     rules: {

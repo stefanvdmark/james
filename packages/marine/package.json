@@ -1,0 +1,17 @@
+{
+  "name": "@james/marine",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "James marine interface: typed data model, units, freshness, metric catalogue, widgets, layouts and demo simulator. Shared by the marine server and UI.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json && tsc -p test/tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

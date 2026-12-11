@@ -1,0 +1,79 @@
+// Assemble a release of the James marine interface for the boat server:
+//   dist/interface/james-interface-<version>/  and  james-interface-<version>.tar.gz
+// The release is self-contained (no npm install on the Pi): one server.mjs, the
+// built UI, docs, licences, example config, systemd unit and install scripts.
+// Run after `pnpm build:marine`.
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
+const server = path.join(root, "apps/marine-server");
+const version = JSON.parse(fs.readFileSync(path.join(server, "package.json"), "utf8")).version;
+const outRoot = path.join(root, "dist/interface");
+const name = `james-interface-${version}`;
+const out = path.join(outRoot, name);
+
+const must = (f) => {
+  if (!fs.existsSync(f)) {
+    console.error(`Missing ${path.relative(root, f)} — run: pnpm build:marine`);
+    process.exit(1);
+  }
+  return f;
+};
+must(path.join(server, "dist/server.mjs"));
+must(path.join(server, "dist/public/index.html"));
+
+fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(path.join(out, "app"), { recursive: true });
+fs.mkdirSync(path.join(out, "config/layouts"), { recursive: true });
+
+const cp = (from, to) => fs.cpSync(from, to, { recursive: true });
+cp(path.join(server, "dist/server.mjs"), path.join(out, "app/server.mjs"));
+if (fs.existsSync(path.join(server, "dist/server.mjs.LEGAL.txt"))) cp(path.join(server, "dist/server.mjs.LEGAL.txt"), path.join(out, "app/server.mjs.LEGAL.txt"));
+cp(path.join(server, "dist/public"), path.join(out, "app/public"));
+for (const doc of ["README.md", "ARCHITECTURE.md", "DEPLOYMENT.md", "ROADMAP.md", "LICENSES.md", "API.md", "MAPPING.md", "TEST-REPORT.md"]) {
+  const f = path.join(root, "docs/interface", doc);
+  if (fs.existsSync(f)) cp(f, path.join(out, "app", doc));
+}
+const d = path.join(root, "deploy/interface");
+for (const f of ["james.config.example.json", "secrets.example.json", "james-interface.env.example", "james-interface.service"]) cp(path.join(d, f), path.join(out, "config", f));
+for (const f of fs.readdirSync(path.join(d, "layouts"))) cp(path.join(d, "layouts", f), path.join(out, "config/layouts", f));
+for (const f of ["install.sh", "uninstall.sh"]) {
+  cp(path.join(d, f), path.join(out, f));
+  fs.chmodSync(path.join(out, f), 0o755);
+}
+// Licence texts of the third-party code bundled into server.mjs and the UI (see LICENSES.md).
+const req = createRequire(path.join(root, "apps/marine-ui/package.json"));
+const reqServer = createRequire(path.join(server, "package.json"));
+const third = path.join(out, "app/THIRD-PARTY-LICENSES");
+fs.mkdirSync(third, { recursive: true });
+const pkgDir = (r, name) => path.dirname(r.resolve(`${name}/package.json`));
+const bundled = [
+  [req, "react"], [req, "react-dom"], [req, "lucide-react"], [req, "@novnc/novnc"], [req, "@fontsource-variable/inter"],
+  [reqServer, "ws"], [reqServer, "zod"],
+];
+for (const [r, name] of bundled) {
+  let dir;
+  try {
+    dir = pkgDir(r, name);
+  } catch {
+    // packages without an exported package.json: walk up from the entry point
+    dir = path.dirname(r.resolve(name));
+    while (!fs.existsSync(path.join(dir, "package.json"))) dir = path.dirname(dir);
+  }
+  const lic = fs.readdirSync(dir).find((f) => /^licen[cs]e/i.test(f));
+  if (!lic) throw new Error(`No licence file for ${name}`);
+  fs.copyFileSync(path.join(dir, lic), path.join(third, `${name.replace("/", "__")}.${lic}`));
+  if (name === "@novnc/novnc") fs.copyFileSync(path.join(dir, "vendor/pako/LICENSE"), path.join(third, "@novnc__novnc.vendor-pako.LICENSE"));
+}
+// scheduler is a dependency of react-dom
+const sched = path.dirname(createRequire(path.join(pkgDir(req, "react-dom"), "package.json")).resolve("scheduler/package.json"));
+fs.copyFileSync(path.join(sched, "LICENSE"), path.join(third, "scheduler.LICENSE"));
+
+fs.writeFileSync(path.join(out, "VERSION"), version + "\n");
+
+execFileSync("tar", ["-czf", `${name}.tar.gz`, "--owner=0", "--group=0", name], { cwd: outRoot, stdio: "inherit" });
+const size = (fs.statSync(path.join(outRoot, `${name}.tar.gz`)).size / 1024).toFixed(0);
+console.log(`Release: dist/interface/${name}.tar.gz (${size} KiB)`);
