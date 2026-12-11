@@ -8,8 +8,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=james
-Group=james
+User=james-interface
+Group=james-interface
 EnvironmentFile=/etc/james-interface/james-interface.env
 WorkingDirectory=/opt/james-interface/current
 ExecStart=/usr/bin/env node /opt/james-interface/current/server.mjs

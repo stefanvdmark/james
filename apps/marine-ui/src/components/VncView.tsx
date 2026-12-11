@@ -60,6 +60,8 @@ export function VncView({
     let cancelled = false;
     let retry: number | undefined;
     let rfb: RFB | null = null;
+    let ended = false;
+    let reachedAuth = false;
     authFailed.current = false;
     credentialsPending.current = false;
     setStatus({ state: "connecting", detail: null });
@@ -79,12 +81,14 @@ export function VncView({
       rfb.compressionLevel = QUALITY[quality].c;
       rfbRef.current = rfb;
       rfb.addEventListener("connect", () => {
+        reachedAuth = true;
         failures.current = 0;
         credentialsPending.current = false;
         setStatus({ state: "connected", detail: null });
       });
       rfb.addEventListener("desktopname", (e) => setStatus({ desktopName: (e as CustomEvent<{ name: string }>).detail.name }));
       rfb.addEventListener("credentialsrequired", () => {
+        reachedAuth = true;
         const p = vncSecret.get();
         if (p && !credentialsPending.current) {
           credentialsPending.current = true;
@@ -101,11 +105,18 @@ export function VncView({
         setStatus({ state: "auth_failed", detail: reason && reason.length < 120 ? reason : "The VNC password was not accepted." });
       });
       rfb.addEventListener("disconnect", () => {
+        ended = true;
         rfbRef.current = null;
         if (cancelled || authFailed.current) return;
         failures.current++;
         const delay = Math.min(30_000, 1000 * 2 ** Math.min(failures.current, 5));
-        setStatus({ state: "disconnected", detail: `Reconnecting in ${Math.round(delay / 1000)} s` });
+        const retryIn = `Reconnecting in ${Math.round(delay / 1000)} s.`;
+        setStatus({
+          state: "disconnected",
+          // Closed before the password stage: VNC down, or TigerVNC briefly blocking new
+          // connections after failed password attempts (its blacklist).
+          detail: reachedAuth ? retryIn : `The boat desktop closed the connection before sign-in. After a wrong password the VNC server can refuse connections for a short while. ${retryIn}`,
+        });
         retry = window.setTimeout(() => setAttempt((a) => a + 1), delay);
       });
     })().catch(() => setStatus({ state: "disconnected", detail: "The remote desktop client could not be loaded." }));
@@ -113,7 +124,7 @@ export function VncView({
       cancelled = true;
       clearTimeout(retry);
       try {
-        rfb?.disconnect();
+        if (!ended) rfb?.disconnect();
       } catch {
         /* already closed */
       }

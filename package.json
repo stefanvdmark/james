@@ -2,7 +2,7 @@
   "name": "james",
   "private": true,
   "version": "0.2.0",
-  "description": "James — an onboard companion for your boat. A Rumbline product.",
+  "description": "James \u2014 an onboard companion for your boat. A Rumbline product.",
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "engines": {
@@ -13,13 +13,16 @@
     "build": "pnpm --filter @james/site --filter @james/dashboard build && pnpm --filter @james/core build",
     "start": "node --env-file-if-exists=.env apps/core/dist/server.mjs",
     "start:demo": "JAMES_MODE=demo node --env-file-if-exists=.env apps/core/dist/server.mjs",
+    "build:marine": "pnpm --filter @james/marine-ui build && pnpm --filter @james/marine-server build",
+    "start:marine": "node apps/marine-server/dist/server.mjs",
+    "package:marine": "pnpm build:marine && node deploy/interface/package.mjs",
     "cli": "node --env-file-if-exists=.env apps/core/dist/cli.mjs",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test --trace off",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build"
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm build:marine"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -33,6 +36,9 @@
     "vitest": "5.1.2"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["better-sqlite3", "esbuild"]
+    "onlyBuiltDependencies": [
+      "better-sqlite3",
+      "esbuild"
+    ]
   }
 }

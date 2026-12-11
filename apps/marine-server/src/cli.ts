@@ -6,15 +6,27 @@ import { hashPassword } from "./auth.js";
 import { ConfigError, loadConfig } from "./config.js";
 import { writeJsonAtomic } from "./persist.js";
 
-/** Read a line without echoing it (passwords, tokens). */
+let lineReader: { rl: readline.Interface; it: AsyncIterator<string> } | null = null;
+
+/**
+ * Read a line without echoing it (passwords, tokens). One readline interface is
+ * shared by all prompts, so piped input (several lines at once) also works.
+ */
 async function askHidden(prompt: string): Promise<string> {
   process.stdout.write(prompt);
-  const muted = new Writable({ write: (_c, _e, cb) => cb() });
-  const rl = readline.createInterface({ input: process.stdin, output: muted, terminal: true });
-  const answer = await new Promise<string>((resolve) => rl.question("", resolve));
-  rl.close();
+  if (!lineReader) {
+    const muted = new Writable({ write: (_c, _e, cb) => cb() });
+    const rl = readline.createInterface({ input: process.stdin, output: muted, terminal: Boolean(process.stdin.isTTY) });
+    lineReader = { rl, it: rl[Symbol.asyncIterator]() };
+  }
+  const r = await lineReader.it.next();
   process.stdout.write("\n");
-  return answer;
+  return r.done ? "" : String(r.value);
+}
+
+function closePrompts(): void {
+  lineReader?.rl.close();
+  lineReader = null;
 }
 
 function updateSecrets(file: string, patch: Record<string, string>): void {
@@ -47,6 +59,14 @@ Usage: node server.mjs [command]
 `;
 
 export async function runCli(cmd: string): Promise<number> {
+  try {
+    return await runCommand(cmd);
+  } finally {
+    closePrompts();
+  }
+}
+
+async function runCommand(cmd: string): Promise<number> {
   const env = process.env;
   switch (cmd) {
     case "help":

@@ -165,7 +165,7 @@ function ConnectivityCard({ health }: { health: SystemHealth | null }) {
         {srcRow("homeassistant", "Home Assistant")}
         {row("Navigation data", pos.availability === "live" ? "ok" : pos.availability === "stale" ? "warn" : "off", pos.availability === "live" ? "GPS live" : pos.availability === "stale" ? "GPS stale" : "No GPS")}
         {row("Internet", health?.internet.state === "up" ? "ok" : health?.internet.state === "down" ? "warn" : "off", health ? (health.internet.state === "disabled" ? "Not checked" : health.internet.state === "up" ? "Reachable" : health.internet.state === "down" ? "Offline" : "Unknown") : "…")}
-        {row("Remote access", health?.remoteAccess.tailscale === "up" ? "ok" : "off", health ? (health.remoteAccess.tailscale === "up" ? "Tailscale up" : health.remoteAccess.tailscale === "down" ? "Tailscale down" : "Not checked") : "…")}
+        {row("Remote access", health?.remoteAccess.tailscale === "up" ? "ok" : "off", health ? (health.remoteAccess.tailscale === "up" ? "Tailscale connected" : health.remoteAccess.tailscale === "down" ? "No Tailscale address" : "Not checked") : "…")}
       </dl>
       <p className="mt-2 text-[11px] text-faint">James works without internet on the boat network.</p>
     </Card>

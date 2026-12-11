@@ -1,28 +1,27 @@
 import { Anchor as AnchorIcon, ExternalLink, Info } from "lucide-react";
 import { degToRad, formatAge } from "@james/marine";
 import { useBootstrap } from "../lib/bootstrap";
-import { useMetric } from "../lib/hooks";
+import { useMetric, useStream } from "../lib/hooks";
 import { useAnchorSummary } from "../lib/anchor";
 import { openApp } from "../lib/apps";
 import { MetricRow } from "../components/widgets/Cards";
 import { PageHeader } from "../components/Shell";
 import { Button, Card, cx, DemoBadge } from "../components/ui";
-import { usePrefs } from "../lib/prefs";
 
 export function AnchorPage() {
   const boot = useBootstrap();
-  const prefs = usePrefs();
   const s = useAnchorSummary();
+  const demo = useStream().feed === "demo";
   const pos = useMetric("navigation.position");
   const app = boot.apps.find((a) => a.id === "anchor-alarm");
   return (
     <div className="mx-auto max-w-[1200px] p-3 sm:p-5">
       <PageHeader
         title="Anchor"
-        subtitle="Status from the anchor alarm running in Signal K"
+        subtitle={demo ? "Simulated anchor watch — demo data, not your boat" : "Status from the anchor alarm running in Signal K"}
         actions={
           <>
-            {prefs.demo && <DemoBadge className="demo-stripes" />}
+            {demo && <DemoBadge className="demo-stripes" />}
             {app && (
               <Button variant="primary" onClick={() => openApp(app)}>
                 <ExternalLink size={16} /> Open {app.name}
