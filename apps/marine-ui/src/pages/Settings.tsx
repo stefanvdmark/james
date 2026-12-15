@@ -6,7 +6,11 @@ import { useMetric } from "../lib/hooks";
 import { setPrefs, usePrefs } from "../lib/prefs";
 import { api, type DiscoveredEntity } from "../lib/api";
 import { PageHeader } from "../components/Shell";
-import { AvailabilityTag, Button, Card, IconButton, Segmented, Toggle } from "../components/ui";
+import { Label } from "@/components/ui/label";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Switch } from "@/components/ui/switch";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { AvailabilityTag, Button, Card, cx, IconButton, Segmented, Toggle } from "../components/common";
 
 const CARD_LABEL: Record<string, string> = {
   vessel: "Vessel status",
@@ -66,7 +70,7 @@ export function SettingsPage() {
             <div className="mt-3">
               <p className="mb-2 text-sm font-medium">Scenario</p>
               <Segmented label="Demo scenario" value={prefs.scenario} options={DEMO_SCENARIOS.map((s) => ({ value: s.id, label: s.label }))} onChange={(v: DemoScenario) => setPrefs({ scenario: v })} />
-              <p className="mt-2 text-xs text-muted">{DEMO_SCENARIOS.find((s) => s.id === prefs.scenario)?.description}</p>
+              <p className="mt-2 text-xs text-muted-foreground">{DEMO_SCENARIOS.find((s) => s.id === prefs.scenario)?.description}</p>
             </div>
           )}
           {!boot.demo.enabled && <p className="mt-2 text-xs text-warn">Demo mode is disabled in the server configuration.</p>}
@@ -75,11 +79,11 @@ export function SettingsPage() {
         <Card title="Vessel operating mode">
           <p className="mb-2 text-sm">
             Current: <strong>{VESSEL_MODE_LABEL[boot.mode.mode]}</strong>
-            {boot.mode.changedAt && <span className="text-muted"> · since {new Date(boot.mode.changedAt).toLocaleString()}</span>}
+            {boot.mode.changedAt && <span className="text-muted-foreground"> · since {new Date(boot.mode.changedAt).toLocaleString()}</span>}
           </p>
-          <p className="mb-3 text-xs text-muted">Change it from the status bar. Modes are stored on the boat server and never control equipment.</p>
+          <p className="mb-3 text-xs text-muted-foreground">Change it from the status bar. Modes are stored on the boat server and never control equipment.</p>
           {boot.mode.history.length > 0 && (
-            <ul className="space-y-1 text-xs text-muted">
+            <ul className="space-y-1 text-xs text-muted-foreground">
               {boot.mode.history.slice(0, 6).map((h) => (
                 <li key={h.at}>
                   {new Date(h.at).toLocaleString()} — {h.from ? `${VESSEL_MODE_LABEL[h.from]} → ` : ""}
@@ -98,7 +102,7 @@ export function SettingsPage() {
           <p className="text-sm">
             James {boot.version} — the onboard interface by Rumbline. Built on Signal K, Home Assistant, OpenCPN and noVNC, which keep running independently.
           </p>
-          <p className="mt-2 text-xs text-muted">
+          <p className="mt-2 text-xs text-muted-foreground">
             Supplementary display only: not a certified navigation instrument. No autopilot or equipment control. Third-party licences: see LICENSES.md in the installation.
           </p>
           {boot.auth.mode === "password" && (
@@ -119,13 +123,13 @@ function OverviewLayoutCard() {
   const save = (l: Layout) => boot.saveLayout(l).catch((e: Error) => setError(e.message));
   return (
     <Card title="Overview cards (all displays)">
-      <ul className="divide-y divide-line rounded-xl border border-line">
+      <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-muted/20">
         {layout.widgets.map((w, i) => (
           <li key={w.id} className="flex items-center gap-2 px-3 py-1.5">
-            <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3">
-              <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={w.enabled} onChange={(e) => void save(toggleWidget(layout, w.id, e.target.checked))} />
-              <span className="text-sm">{CARD_LABEL[String(w.options?.card)] ?? w.id}</span>
-            </label>
+            <Label htmlFor={`card-${w.id}`} className="flex min-h-11 flex-1 cursor-pointer items-center gap-3 font-normal">
+              <Switch id={`card-${w.id}`} checked={w.enabled} onCheckedChange={(v) => void save(toggleWidget(layout, w.id, v))} />
+              <span className={cx("text-sm", !w.enabled && "text-muted-foreground")}>{CARD_LABEL[String(w.options?.card)] ?? w.id}</span>
+            </Label>
             <IconButton label="Move up" disabled={i === 0} onClick={() => void save(moveWidget(layout, w.id, -1))} className="h-10 min-w-10">
               <ArrowUp size={16} />
             </IconButton>
@@ -135,7 +139,7 @@ function OverviewLayoutCard() {
           </li>
         ))}
       </ul>
-      {error && <p className="mt-2 text-sm text-crit">{error}</p>}
+      {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
       <Button className="mt-3" size="sm" onClick={() => void boot.resetLayout("overview")}>
         Reset to default
       </Button>
@@ -148,24 +152,24 @@ function SourcesCard() {
   const ids = Object.keys(boot.bindings).sort();
   return (
     <Card title="Data mapping" className="lg:col-span-2">
-      <p className="mb-3 text-xs text-muted">Every value has exactly one configured source (mapping in james.config.json). Freshness thresholds are per metric.</p>
-      <div className="scroll-thin overflow-x-auto">
-        <table className="w-full min-w-[640px] text-left text-sm">
-          <thead className="text-xs uppercase tracking-wider text-muted">
-            <tr>
-              <th className="py-2 pr-3 font-semibold">Metric</th>
-              <th className="py-2 pr-3 font-semibold">Source</th>
-              <th className="py-2 pr-3 font-semibold">Path / entity</th>
-              <th className="py-2 pr-3 font-semibold">Stale after</th>
-              <th className="py-2 font-semibold">Now (live feed)</th>
-            </tr>
-          </thead>
-          <tbody>
+      <p className="mb-3 text-xs text-muted-foreground">Every value has exactly one configured source (mapping in james.config.json). Freshness thresholds are per metric.</p>
+      <div className="scroll-thin overflow-hidden rounded-xl border border-border">
+        <Table className="min-w-[640px]">
+          <TableHeader className="bg-muted/40 text-xs uppercase tracking-wider">
+            <TableRow>
+              <TableHead className="text-muted-foreground">Metric</TableHead>
+              <TableHead className="text-muted-foreground">Source</TableHead>
+              <TableHead className="text-muted-foreground">Path / entity</TableHead>
+              <TableHead className="text-muted-foreground">Stale after</TableHead>
+              <TableHead className="text-muted-foreground">Now (live feed)</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {ids.map((id) => (
               <SourceRow key={id} id={id} />
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </Card>
   );
@@ -176,13 +180,13 @@ function SourceRow({ id }: { id: string }) {
   const b = boot.bindings[id]!;
   const m = useMetric(id);
   return (
-    <tr className="border-t border-line/60">
-      <td className="py-1.5 pr-3">{boot.metricMap.get(id)?.label ?? id}</td>
-      <td className="py-1.5 pr-3 text-muted">{b.source === "signalk" ? "Signal K" : "Home Assistant"}</td>
-      <td className="py-1.5 pr-3 font-mono text-xs">{b.ref}</td>
-      <td className="tnum py-1.5 pr-3 text-muted">{b.staleAfterSec} s</td>
-      <td className="py-1.5">{m.feed === "demo" ? <span className="text-xs text-demo">demo active</span> : <AvailabilityTag availability={m.availability} ageSec={m.ageSec} />}</td>
-    </tr>
+    <TableRow>
+      <TableCell>{boot.metricMap.get(id)?.label ?? id}</TableCell>
+      <TableCell className="text-muted-foreground">{b.source === "signalk" ? "Signal K" : "Home Assistant"}</TableCell>
+      <TableCell className="font-mono text-xs">{b.ref}</TableCell>
+      <TableCell className="tnum text-muted-foreground">{b.staleAfterSec} s</TableCell>
+      <TableCell>{m.feed === "demo" ? <span className="text-xs text-demo">demo active</span> : <AvailabilityTag availability={m.availability} ageSec={m.ageSec} />}</TableCell>
+    </TableRow>
   );
 }
 
@@ -203,28 +207,28 @@ function DiscoveryCard() {
   };
   return (
     <Card title="Home Assistant sensors" className="lg:col-span-2">
-      <p className="mb-3 text-xs text-muted">Lists sensor entities once (read-only) to help you add explicit mappings. James does not subscribe to anything that is not mapped.</p>
+      <p className="mb-3 text-xs text-muted-foreground">Lists sensor entities once (read-only) to help you add explicit mappings. James does not subscribe to anything that is not mapped.</p>
       <Button size="sm" onClick={() => void run()} disabled={busy}>
         <Search size={14} /> Discover sensors
       </Button>
-      {error && <p className="mt-2 text-sm text-crit">{error}</p>}
+      {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
       {rows && (
-        <div className="scroll-thin mt-3 max-h-80 overflow-auto">
-          <table className="w-full text-left text-xs">
-            <tbody>
+        <ScrollArea className="mt-3 h-80 rounded-xl border border-border">
+          <Table className="text-xs">
+            <TableBody>
               {rows.map((r) => (
-                <tr key={r.entityId} className="border-t border-line/60">
-                  <td className="py-1 pr-2 font-mono">{r.entityId}</td>
-                  <td className="py-1 pr-2">{r.name}</td>
-                  <td className="py-1 pr-2 text-muted">{r.deviceClass}</td>
-                  <td className="tnum py-1">
+                <TableRow key={r.entityId}>
+                  <TableCell className="py-1.5 font-mono">{r.entityId}</TableCell>
+                  <TableCell className="py-1.5">{r.name}</TableCell>
+                  <TableCell className="py-1.5 text-muted-foreground">{r.deviceClass}</TableCell>
+                  <TableCell className="tnum py-1.5">
                     {r.state} {r.unit}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
+        </ScrollArea>
       )}
     </Card>
   );

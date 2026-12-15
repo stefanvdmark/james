@@ -5,7 +5,7 @@ import { api } from "../lib/api";
 import { usePrefs } from "../lib/prefs";
 import { BatteryCard, ClimateTile, MetricRow } from "../components/widgets/Cards";
 import { PageHeader } from "../components/Shell";
-import { Card, DemoBadge, Dot, EmptyState, KeyValue, Pill } from "../components/ui";
+import { Card, DemoBadge, Dot, EmptyState, KeyValue, Pill } from "../components/common";
 import { SystemCard } from "./Overview";
 
 export function SystemsPage() {
@@ -78,7 +78,7 @@ export function SystemsPage() {
           </dl>
           {health && health.services.length > 0 && (
             <>
-              <h3 className="mb-1 mt-4 text-xs font-semibold uppercase tracking-wider text-muted">Services on the boat server</h3>
+              <h3 className="mb-1 mt-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Services on the boat server</h3>
               <dl>
                 {health.services.map((s) => (
                   <KeyValue key={s.id} label={s.name}>
@@ -94,7 +94,7 @@ export function SystemsPage() {
         <SystemCard health={health} />
         <Card title="Shore power" icon={<Plug size={16} />}>
           <MetricRow id="energy.shore.connected" />
-          <p className="mt-2 text-xs text-muted">Shown only from a mapped source (for example a Victron inverter/charger or a Zigbee AC sensor). James never infers shore power from other readings.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Shown only from a mapped source (for example a Victron inverter/charger or a Zigbee AC sensor). James never infers shore power from other readings.</p>
         </Card>
       </div>
     </div>

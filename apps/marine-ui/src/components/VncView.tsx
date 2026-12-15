@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { KeyRound, Loader2, MonitorX, RefreshCw, ShieldAlert } from "lucide-react";
 import type RFB from "@novnc/novnc";
 import { KEYSYM, keysymFor, vncSecret, vncUrl } from "../lib/vnc";
-import { Button, cx } from "./ui";
+import { Input } from "@/components/ui/input";
+import { Button, cx } from "./common";
 
 export type VncState = "connecting" | "password" | "connected" | "disconnected" | "auth_failed" | "paused";
 export interface VncStatus {
@@ -183,19 +184,19 @@ export function VncView({
   };
 
   return (
-    <div className={cx("relative h-full w-full overflow-hidden bg-bg", className)} data-vnc-state={status.state}>
+    <div className={cx("relative h-full w-full overflow-hidden bg-background", className)} data-vnc-state={status.state}>
       <div ref={host} className={cx("h-full w-full chart-tint", dim && "chart-dim")} />
       {status.state !== "connected" && (
-        <div className="absolute inset-0 flex items-center justify-center bg-bg/85 p-4">
+        <div className="absolute inset-0 flex items-center justify-center bg-background/85 p-4">
           {status.state === "password" || status.state === "auth_failed" ? (
             <PasswordForm failed={status.state === "auth_failed"} detail={status.detail} onSubmit={submitPassword} />
           ) : (
             <div className="flex max-w-sm flex-col items-center gap-3 text-center">
-              {status.state === "connecting" ? <Loader2 className="animate-spin text-muted" size={28} /> : <MonitorX className="text-muted" size={28} />}
+              {status.state === "connecting" ? <Loader2 className="animate-spin text-muted-foreground" size={28} /> : <MonitorX className="text-muted-foreground" size={28} />}
               <p className="text-sm font-medium">
                 {status.state === "connecting" ? "Connecting to the boat desktop…" : status.state === "paused" ? "Remote desktop paused" : "Chart display disconnected"}
               </p>
-              {status.detail && <p className="text-xs text-muted">{status.detail}</p>}
+              {status.detail && <p className="text-xs text-muted-foreground">{status.detail}</p>}
               {status.state !== "connecting" && (
                 <Button size="sm" onClick={() => ((authFailed.current = false), (failures.current = 0), setAttempt((a) => a + 1))}>
                   <RefreshCw size={14} /> Reconnect now
@@ -219,15 +220,15 @@ function PasswordForm({ failed, detail, onSubmit }: { failed: boolean; detail: s
     setPw("");
   };
   return (
-    <form onSubmit={submit} className="w-full max-w-xs rounded-2xl border border-line bg-surface p-5 shadow-2xl" autoComplete="off">
+    <form onSubmit={submit} className="w-full max-w-xs rounded-2xl border border-border bg-card p-5 shadow-2xl" autoComplete="off">
       <div className="mb-3 flex items-center gap-2">
-        {failed ? <ShieldAlert size={18} className="text-warn" /> : <KeyRound size={18} className="text-muted" />}
+        {failed ? <ShieldAlert size={18} className="text-warn" /> : <KeyRound size={18} className="text-muted-foreground" />}
         <h3 className="text-sm font-semibold">{failed ? "Password not accepted" : "Boat desktop password"}</h3>
       </div>
-      <p className="mb-3 text-xs text-muted">
+      <p className="mb-3 text-xs text-muted-foreground">
         {failed && detail ? `${detail} ` : ""}Enter the VNC password of the boat desktop. It is kept in this page's memory only and is never stored.
       </p>
-      <input
+      <Input
         type="password"
         name="vnc-pass"
         autoComplete="off"
@@ -236,7 +237,8 @@ function PasswordForm({ failed, detail, onSubmit }: { failed: boolean; detail: s
         value={pw}
         onChange={(e) => setPw(e.target.value)}
         aria-label="VNC password"
-        className="mb-3 h-12 w-full rounded-xl border border-line-strong bg-surface-2 px-3 text-base outline-none focus:border-accent"
+        aria-invalid={failed ? true : undefined}
+        className="mb-3 h-12 text-base"
       />
       <Button type="submit" variant="primary" className="w-full" disabled={!pw}>
         Connect
@@ -262,12 +264,12 @@ function KeyPad({ onKey }: { onKey: (keysym: number, code: string | null) => voi
     ["⏎", KEYSYM.Return, "Enter"],
   ];
   return (
-    <div className="absolute inset-x-2 bottom-2 rounded-2xl border border-line bg-surface/95 p-2 shadow-2xl backdrop-blur">
+    <div className="absolute inset-x-2 bottom-2 rounded-2xl border border-border bg-card/95 p-2 shadow-2xl backdrop-blur">
       <div className="flex flex-wrap gap-1.5">
         {keys.map(([label, sym, code]) => (
-          <button key={label} type="button" onClick={() => onKey(sym, code)} className="h-11 min-w-12 rounded-lg border border-line bg-surface-2 px-2 text-sm font-semibold active:bg-raised">
+          <Button key={label} variant="secondary" onClick={() => onKey(sym, code)} className="min-w-12 px-2 font-semibold">
             {label}
-          </button>
+          </Button>
         ))}
       </div>
       <form
@@ -279,15 +281,15 @@ function KeyPad({ onKey }: { onKey: (keysym: number, code: string | null) => voi
           setText("");
         }}
       >
-        <input
+        <Input
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Type text to send…"
           autoComplete="off"
           autoCapitalize="off"
-          className="h-11 flex-1 rounded-lg border border-line bg-surface-2 px-3 text-sm outline-none focus:border-accent"
+          className="flex-1"
         />
-        <Button size="sm" type="submit" disabled={!text}>
+        <Button type="submit" variant="primary" disabled={!text}>
           Send
         </Button>
       </form>

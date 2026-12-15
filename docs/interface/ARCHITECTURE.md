@@ -84,8 +84,12 @@ modules), so the Pi needs no `npm install`: it uses the Node.js already installe
 
 ### `apps/marine-ui`
 
-React 19, Tailwind 4 (design tokens for night, day and red-night themes), lucide icons,
-Inter (bundled, OFL). noVNC is loaded only when a chart or desktop view opens. One
+React 19, Tailwind 4 and shadcn/ui (Radix primitives; sources in `src/components/ui/`,
+touch-sized for use aboard), lucide icons, Inter (bundled, OFL). Theme tokens use the shadcn
+names (`background`, `card`, `primary`, `muted-foreground`, …) plus marine extras (`port`,
+`stbd`, `true`, `ok`, `warn`, `demo`) with night, day and red-night palettes in `src/app.css`.
+James-specific building blocks (cards, availability tags, segmented controls, sheets, status
+banners, meters) live in `src/components/common.tsx` on top of shadcn. noVNC is loaded only when a chart or desktop view opens. One
 `DataStore` holds a single WebSocket for the whole app; components subscribe per metric, and
 one shared 1 Hz tick re-evaluates freshness, so stale states appear without new data.
 

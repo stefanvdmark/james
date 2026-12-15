@@ -53,7 +53,7 @@ its values stale even if the last ones were recent.
 ```
 packages/marine      shared model: units, metric catalogue, freshness, widgets/layouts, demo simulator
 apps/marine-server   Node backend (plain node:http + ws): adapters, stream hub, VNC proxy, API, CLI
-apps/marine-ui       React 19 + Vite + Tailwind 4 + lucide; noVNC lazy-loaded
+apps/marine-ui       React 19 + Vite + Tailwind 4 + shadcn/ui + lucide; noVNC lazy-loaded
 deploy/interface     example config, systemd unit, install/uninstall, release packaging, default layouts
 docs/interface       this documentation
 ```
