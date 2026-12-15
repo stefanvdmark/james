@@ -1,0 +1,118 @@
+/*
+ * James design system: Tailwind 4 + shadcn/ui tokens with the James colours
+ * (warm sand page, navy, teal). Used by the website (apps/site) and the product
+ * dashboard (apps/dashboard). The marine interface (apps/marine-ui) has its own
+ * dark night/day/red palettes.
+ *
+ * Layer order: page-specific CSS that predates shadcn lives in the `legacy`
+ * layer, above Tailwind's base (preflight) and below components and utilities,
+ * so a utility class on an element always wins over older page styles.
+ */
+@layer theme, base, legacy, components, utilities;
+
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* Scan the shared components wherever this theme is used. */
+@source "./components";
+
+@theme inline {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* James extras */
+  --color-navy: var(--navy);
+  --color-navy-deep: var(--navy-deep);
+  --color-navy-soft: var(--navy-soft);
+  --color-sand: var(--sand);
+  --color-faint: var(--faint);
+  --color-teal-glow: var(--teal-glow);
+  --color-teal-soft: var(--teal-soft);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-warn: var(--warn);
+  --color-warn-mark: var(--warn-mark);
+  --color-warn-bg: var(--warn-bg);
+  --color-danger-bg: var(--danger-bg);
+  --color-neutral-bg: var(--neutral-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+}
+
+:root {
+  --radius: 0.625rem;
+
+  --background: #f7f4ee;
+  --foreground: #13283d;
+  --card: #ffffff;
+  --card-foreground: #13283d;
+  --popover: #ffffff;
+  --popover-foreground: #13283d;
+  --primary: #0f6e6b;
+  --primary-foreground: #ffffff;
+  --secondary: #efeae1;
+  --secondary-foreground: #13283d;
+  --muted: #efeae1;
+  --muted-foreground: #4a5d70;
+  --accent: #eef7f5;
+  --accent-foreground: #0f6e6b;
+  --destructive: #b42318;
+  --border: #e4ded3;
+  --input: #cfc6b6;
+  --ring: #1a73e8;
+
+  --navy: #0b2239;
+  --navy-deep: #071a2c;
+  --navy-soft: #12304d;
+  --sand: #fbf9f5;
+  --faint: #6b7c8c;
+  --teal-glow: #4fd1c5;
+  --teal-soft: #dcefec;
+  --ok: #2e7d4f;
+  --ok-bg: #e6f3ea;
+  --warn: #9a5a06;
+  --warn-mark: #c27c0e;
+  --warn-bg: #fcf1de;
+  --danger-bg: #fde8e6;
+  --neutral-bg: #eef0f2;
+  --info: #1d4266;
+  --info-bg: #e7eef6;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  /* Keyboard focus stays the clearly visible blue ring the site has always used. */
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+  [data-slot]:focus-visible {
+    outline: none;
+  }
+}

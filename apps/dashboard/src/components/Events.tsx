@@ -1,53 +1,56 @@
 import { useState } from "react";
 import { MEASUREMENTS, formatValue, type StateSnapshot, type VesselEvent } from "@james/shared";
-import { SeverityBadge, SimTag } from "./ui";
+import { Button } from "@james/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@james/ui/table";
+import { EmptyCard, EventHead, EventRow } from "./Overview";
+import { Disclosure, SeverityBadge, SimTag, ToggleRow, toggleButtonClass } from "./ui";
 
 type Filter = "all" | "alerts";
 
 function EventItem({ e, highlight }: { e: VesselEvent; highlight: boolean }) {
   const d = new Date(e.ts);
+  const hasBefore = e.readings.some((r) => r.before !== undefined);
   return (
-    <li className={`j-event${highlight ? " j-event-highlight" : ""}`}>
-      <div className="j-event-head">
+    <EventRow highlight={highlight}>
+      <EventHead>
         <SeverityBadge severity={e.severity} />
-        <span className="j-event-title">{e.title}</span>
+        <span className="font-semibold">{e.title}</span>
         {e.simulated && <SimTag />}
         <time dateTime={e.ts}>
           {d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} {d.toLocaleTimeString("en-GB")}
         </time>
-      </div>
-      <p>{e.detail}</p>
+      </EventHead>
+      <p className="m-0 mt-1.5 text-[0.95rem]">{e.detail}</p>
       {e.readings.length > 0 && (
-        <details>
-          <summary>Readings at the time ({e.readings.length})</summary>
-          <div className="j-table-scroll">
-            <table className="j-readings">
-              <thead>
-                <tr>
-                  <th scope="col">Reading</th>
-                  {e.readings.some((r) => r.before !== undefined) && <th scope="col">Before</th>}
-                  <th scope="col">At the event</th>
-                </tr>
-              </thead>
-              <tbody>
+        <Disclosure summary={`Readings at the time (${e.readings.length})`} className="mt-1.5 text-sm">
+          <div className="mt-2 rounded-lg border">
+            <Table>
+              <TableHeader className="bg-sand">
+                <TableRow>
+                  <TableHead scope="col">Reading</TableHead>
+                  {hasBefore && <TableHead scope="col">Before</TableHead>}
+                  <TableHead scope="col">At the event</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {e.readings.map((r) => (
-                  <tr key={r.id}>
-                    <th scope="row">{MEASUREMENTS[r.id].label}</th>
-                    {e.readings.some((x) => x.before !== undefined) && <td>{r.before === undefined ? "—" : formatValue(r.id, r.before)}</td>}
-                    <td>
+                  <TableRow key={r.id}>
+                    <TableHead scope="row" className="font-medium text-foreground">
+                      {MEASUREMENTS[r.id].label}
+                    </TableHead>
+                    {hasBefore && <TableCell className="tabular-nums">{r.before === undefined ? "—" : formatValue(r.id, r.before)}</TableCell>}
+                    <TableCell className="tabular-nums">
                       {r.quality === "ok" ? formatValue(r.id, r.value) : r.quality === "stale" ? `${formatValue(r.id, r.value)} (not updating)` : "no data"}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
-          <p>
-            Source: {e.source.label ?? e.source.adapter}
-          </p>
-        </details>
+          <p className="m-0 mt-1.5 text-muted-foreground">Source: {e.source.label ?? e.source.adapter}</p>
+        </Disclosure>
       )}
-    </li>
+    </EventRow>
   );
 }
 
@@ -57,26 +60,24 @@ export function Events({ snapshot, newestSeen }: { snapshot: StateSnapshot; newe
   return (
     <div>
       <h1>Events</h1>
-      <div className="j-filters j-seg" role="group" aria-label="Filter events">
-        <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
+      <ToggleRow label="Filter events" className="mb-3">
+        <Button variant="outline" className={toggleButtonClass} aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
           All events
-        </button>
-        <button type="button" aria-pressed={filter === "alerts"} onClick={() => setFilter("alerts")}>
+        </Button>
+        <Button variant="outline" className={toggleButtonClass} aria-pressed={filter === "alerts"} onClick={() => setFilter("alerts")}>
           Warnings and alarms
-        </button>
-      </div>
+        </Button>
+      </ToggleRow>
       {events.length === 0 ? (
-        <div className="j-card j-empty">
-          {filter === "alerts" ? "No warnings or alarms." : "No events yet. Changes on board, connection problems and alarms will appear here."}
-        </div>
+        <EmptyCard>{filter === "alerts" ? "No warnings or alarms." : "No events yet. Changes on board, connection problems and alarms will appear here."}</EmptyCard>
       ) : (
-        <ul className="j-events">
+        <ul className="m-0 grid list-none gap-2 p-0">
           {events.map((e) => (
             <EventItem key={e.id} e={e} highlight={newestSeen !== null && e.ts > newestSeen} />
           ))}
         </ul>
       )}
-      <p className="j-small j-muted">James keeps a bounded history of recent events. Times are shown in your browser's time zone.</p>
+      <p className="mt-3 text-sm text-muted-foreground">James keeps a bounded history of recent events. Times are shown in your browser's time zone.</p>
     </div>
   );
 }

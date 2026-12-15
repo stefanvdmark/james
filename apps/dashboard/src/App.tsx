@@ -8,7 +8,13 @@ import { Events } from "./components/Events";
 import { Health } from "./components/Health";
 import { Assistant } from "./components/Assistant";
 import { DemoControls } from "./components/DemoControls";
-import { BrandMark, Icon } from "./components/ui";
+import { Alert, AlertDescription } from "@james/ui/alert";
+import { Badge } from "@james/ui/badge";
+import { Button } from "@james/ui/button";
+import { Input } from "@james/ui/input";
+import { Label } from "@james/ui/label";
+import { cn } from "@james/ui/utils";
+import { BrandMark, Icon, Panel } from "./components/ui";
 
 type Tab = "overview" | "energy" | "water" | "events" | "health" | "assistant";
 const TABS: { id: Tab; label: string }[] = [
@@ -74,11 +80,9 @@ export function App() {
     return (
       <Centered>
         <div>
-          <p className="j-hero-title">James is not available right now</p>
-          <p className="j-muted">{error}</p>
-          <button type="button" className="j-btn j-btn-primary" onClick={() => void start()}>
-            Try again
-          </button>
+          <p className="m-0 text-xl font-bold">James is not available right now</p>
+          <p className="text-muted-foreground">{error}</p>
+          <Button onClick={() => void start()}>Try again</Button>
         </div>
       </Centered>
     );
@@ -86,11 +90,9 @@ export function App() {
     return (
       <Centered>
         <div>
-          <p className="j-hero-title">Your demo session has ended</p>
-          <p className="j-muted">Demo sessions end after a period of inactivity. Your simulated boat has been cleared.</p>
-          <button type="button" className="j-btn j-btn-primary" onClick={() => void start()}>
-            Start a new demo session
-          </button>
+          <p className="m-0 text-xl font-bold">Your demo session has ended</p>
+          <p className="text-muted-foreground">Demo sessions end after a period of inactivity. Your simulated boat has been cleared.</p>
+          <Button onClick={() => void start()}>Start a new demo session</Button>
         </div>
       </Centered>
     );
@@ -118,41 +120,56 @@ function Login({ onDone }: { onDone: () => void }) {
   };
   return (
     <Centered>
-      <form className="j-card j-login" onSubmit={submit} aria-labelledby="j-login-title">
-        <h1 id="j-login-title" style={{ fontSize: "1.2rem", marginTop: 0 }}>
-          Sign in to James
-        </h1>
-        <p className="j-muted j-small">This boat's James is protected. Enter the onboard password set by the owner.</p>
-        <div className="j-field">
-          <label htmlFor="j-pw">Password</label>
-          <input id="j-pw" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        </div>
-        {error && (
-          <p className="j-error" role="alert">
-            {error}
-          </p>
-        )}
-        <button className="j-btn j-btn-primary" type="submit" disabled={busy || !password}>
-          {busy ? "Signing in…" : "Sign in"}
-        </button>
-      </form>
+      <Panel className="w-full max-w-[380px] gap-3 p-6 text-left">
+        <form className="grid gap-3" onSubmit={submit} aria-labelledby="j-login-title">
+          <div>
+            <h1 id="j-login-title" className="m-0 text-xl font-bold">
+              Sign in to James
+            </h1>
+            <p className="m-0 mt-1 text-sm text-muted-foreground">This boat's James is protected. Enter the onboard password set by the owner.</p>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="j-pw">Password</Label>
+            <Input
+              id="j-pw"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              aria-invalid={error ? true : undefined}
+              className="h-10 bg-card"
+              required
+            />
+          </div>
+          {error && (
+            <p className="m-0 text-sm font-medium text-destructive" role="alert">
+              {error}
+            </p>
+          )}
+          <Button type="submit" disabled={busy || !password}>
+            {busy ? "Signing in…" : "Sign in"}
+          </Button>
+        </form>
+      </Panel>
     </Centered>
   );
 }
+
+const headerPill = "gap-1.5 rounded-full border-0 px-2.5 py-0.5 text-[0.8rem] font-semibold";
 
 function LinkPill({ status, lastMessageAt, now }: { status: LinkStatus; lastMessageAt: number | null; now: number }) {
   const ago = lastMessageAt ? Math.max(0, Math.round((now - lastMessageAt) / 1000)) : null;
   if (status === "live")
     return (
-      <span className="j-pill j-pill-live" title="Live updates from James">
-        <span className="j-dot" aria-hidden="true" /> Live
-      </span>
+      <Badge className={cn(headerPill, "bg-teal-glow/15 text-[#bff2ec]")} title="Live updates from James">
+        <span className="size-2 flex-none rounded-full bg-current" aria-hidden="true" /> Live
+      </Badge>
     );
-  if (status === "connecting") return <span className="j-pill j-pill-warn">Connecting…</span>;
+  if (status === "connecting") return <Badge className={cn(headerPill, "bg-[#fbe3b4] text-[#4a2e00]")}>Connecting…</Badge>;
   return (
-    <span className="j-pill j-pill-off">
+    <Badge className={cn(headerPill, "bg-[#f8d4cf] text-[#5c120b]")}>
       <Icon name="wifi-off" size={12} /> Offline{ago !== null ? ` · ${ago}s` : ""}
-    </span>
+    </Badge>
   );
 }
 
@@ -239,7 +256,11 @@ function Dashboard({ config, onExpired }: { config: PublicConfig; onExpired: () 
             <span className="j-brand-by">by Rumbline</span>
           </span>
         </a>
-        {isDemo ? <span className="j-pill j-pill-sim">Simulated demo</span> : <span className="j-pill j-pill-ro">Read-only · v{config.version}</span>}
+        {isDemo ? (
+          <Badge className={cn(headerPill, "bg-[#f4d58d] text-[#3d2a00]")}>Simulated demo</Badge>
+        ) : (
+          <Badge className={cn(headerPill, "bg-[#1d4266] text-[#e6eef5]")}>Read-only · v{config.version}</Badge>
+        )}
         <LinkPill status={live.status} lastMessageAt={live.lastMessageAt} now={now} />
         <span className="j-header-meta">
           {snap.profile.name} · updated {new Date(snap.generatedAt).toLocaleTimeString("en-GB")}
@@ -250,28 +271,37 @@ function Dashboard({ config, onExpired }: { config: PublicConfig; onExpired: () 
           </a>
         )}
         {!isDemo && (
-          <button type="button" className="j-btn j-btn-sm j-btn-secondary" onClick={() => void api.logout().then(onExpired)}>
+          <Button
+            size="sm"
+            variant="outline"
+            className="border-white/30 bg-transparent text-white hover:border-white/60 hover:bg-white/10 hover:text-white"
+            onClick={() => void api.logout().then(onExpired)}
+          >
             Sign out
-          </button>
+          </Button>
         )}
       </header>
 
       {live.status === "reconnecting" && (
-        <div className="j-banner j-banner-warn" role="status">
+        <Alert variant="warn" role="status" className="rounded-none border-x-0 border-t-0 px-4 [&>svg]:size-[18px]">
           <Icon name="wifi-off" size={18} />
-          <span>
-            Connection to James lost — reconnecting. The values below were last received at{" "}
-            {live.lastMessageAt ? new Date(live.lastMessageAt).toLocaleTimeString("en-GB") : "an unknown time"} and may be out of date.
-          </span>
-        </div>
+          <AlertDescription className="text-[0.92rem] text-[#4a2e00]">
+            <span>
+              Connection to James lost — reconnecting. The values below were last received at{" "}
+              {live.lastMessageAt ? new Date(live.lastMessageAt).toLocaleTimeString("en-GB") : "an unknown time"} and may be out of date.
+            </span>
+          </AlertDescription>
+        </Alert>
       )}
       {alarms.length > 0 && (
-        <div className="j-banner j-banner-alarm" role="alert">
+        <Alert variant="danger" className="rounded-none border-x-0 border-t-0 px-4 [&>svg]:size-[18px]">
           <Icon name="alarm" size={18} />
-          <span>
-            <strong>{alarms[0]!.title}.</strong> {alarms[0]!.explanation}
-          </span>
-        </div>
+          <AlertDescription className="text-[0.92rem] text-[#5c120b]">
+            <span>
+              <strong>{alarms[0]!.title}.</strong> {alarms[0]!.explanation}
+            </span>
+          </AlertDescription>
+        </Alert>
       )}
 
       {isDemo && (
@@ -289,20 +319,23 @@ function Dashboard({ config, onExpired }: { config: PublicConfig; onExpired: () 
 
       <div className="j-body">
         <div className="j-main-col" style={{ minWidth: 0 }}>
-          <nav className="j-nav" aria-label="Dashboard sections">
+          <nav className="j-nav mt-3 mb-1 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-muted p-1 [scrollbar-width:thin]" aria-label="Dashboard sections">
             {TABS.map((t) => (
               <button
                 key={t.id}
                 type="button"
-                className={t.id === "assistant" ? "j-tab-assistant" : undefined}
+                className={cn(
+                  "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-[0.92rem] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-sm",
+                  t.id === "assistant" && "j-tab-assistant",
+                )}
                 aria-current={tab === t.id ? "page" : undefined}
                 onClick={() => go(t.id)}
               >
                 {t.label}
                 {t.id === "overview" && warnCount > 0 && (
-                  <span className="j-nav-count" aria-label={`${warnCount} items need attention`}>
+                  <Badge variant="warn" className="min-w-5 px-1.5 py-0 text-xs font-bold" aria-label={`${warnCount} items need attention`}>
                     {warnCount}
-                  </span>
+                  </Badge>
                 )}
               </button>
             ))}

@@ -1,5 +1,11 @@
+import type * as React from "react";
 import type { ReactNode } from "react";
 import { QUALITY_LABEL, type Quality, type Severity } from "@james/shared";
+import { Badge } from "@james/ui/badge";
+import { Card } from "@james/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@james/ui/collapsible";
+import { ChevronDownIcon } from "@james/ui/icons";
+import { cn } from "@james/ui/utils";
 
 type IconName = "check" | "alert" | "alarm" | "info" | "clock" | "plug" | "sun" | "battery" | "drop" | "thermo" | "anchor" | "bolt" | "wifi-off" | "question" | "arrow";
 
@@ -82,33 +88,103 @@ export function Icon({ name, size = 16, label }: { name: IconName; size?: number
   );
 }
 
-const QUALITY_ICON: Record<Quality, IconName> = { ok: "check", stale: "clock", unavailable: "alert", missing: "question" };
+type BadgeTone = "ok" | "warn" | "danger" | "info" | "neutral";
 
-/** Status is always conveyed with text and an icon, never colour alone. */
+const QUALITY_ICON: Record<Quality, IconName> = { ok: "check", stale: "clock", unavailable: "alert", missing: "question" };
+const QUALITY_TONE: Record<Quality, BadgeTone> = { ok: "ok", stale: "warn", unavailable: "warn", missing: "neutral" };
+
+/** A status label (shadcn Badge). Status is always conveyed with text and an icon, never colour alone. */
+export function StatusBadge({ tone, icon, children, className }: { tone: BadgeTone; icon?: IconName; children: ReactNode; className?: string }) {
+  return (
+    <Badge variant={tone} className={cn("gap-1.5 text-[0.78rem] leading-snug", className)}>
+      {icon && <Icon name={icon} size={12} />}
+      {children}
+    </Badge>
+  );
+}
+
 export function QualityBadge({ quality, compact = false }: { quality: Quality; compact?: boolean }) {
   return (
-    <span className={`j-badge j-q-${quality}`}>
-      <Icon name={QUALITY_ICON[quality]} size={12} />
+    <StatusBadge tone={QUALITY_TONE[quality]} icon={QUALITY_ICON[quality]}>
       {compact && quality === "ok" ? "Live" : QUALITY_LABEL[quality]}
-    </span>
+    </StatusBadge>
   );
 }
 
 const SEVERITY_LABEL: Record<Severity, string> = { alarm: "Alarm", warning: "Warning", notice: "Notice", info: "Info" };
 const SEVERITY_ICON: Record<Severity, IconName> = { alarm: "alarm", warning: "alert", notice: "info", info: "info" };
+const SEVERITY_TONE: Record<Severity, BadgeTone> = { alarm: "danger", warning: "warn", notice: "info", info: "neutral" };
 
 export function SeverityBadge({ severity }: { severity: Severity }) {
   return (
-    <span className={`j-badge j-sev-${severity}`}>
-      <Icon name={SEVERITY_ICON[severity]} size={12} />
+    <StatusBadge tone={SEVERITY_TONE[severity]} icon={SEVERITY_ICON[severity]}>
       {SEVERITY_LABEL[severity]}
-    </span>
+    </StatusBadge>
   );
 }
 
 export function SimTag() {
-  return <span className="j-badge j-tag-sim">Simulated</span>;
+  return (
+    <Badge variant="simulated" className="text-[0.78rem] leading-snug">
+      Simulated
+    </Badge>
+  );
 }
+
+/** Section heading inside a dashboard page. */
+export function SectionTitle({ children, id }: { children: ReactNode; id?: string }) {
+  return (
+    <h2 id={id} className="mt-6 mb-2.5 text-base font-bold">
+      {children}
+    </h2>
+  );
+}
+
+/** Small uppercase-free card heading used across dashboard cards. */
+export function CardHeading({ children, as: As = "h3", id }: { children: ReactNode; as?: "h2" | "h3"; id?: string }) {
+  return (
+    <As id={id} className="m-0 mb-1.5 text-[0.95rem] font-semibold text-muted-foreground">
+      {children}
+    </As>
+  );
+}
+
+/** A dashboard card (shadcn Card with the dashboard's padding). */
+export function Panel({ className, ...props }: React.ComponentProps<typeof Card>) {
+  return <Card className={cn("min-w-0 gap-0 rounded-xl p-4 shadow-sm", className)} {...props} />;
+}
+
+/** Show/hide section (shadcn Collapsible) with a chevron trigger. */
+export function Disclosure({ summary, children, className, triggerClassName }: { summary: ReactNode; children: ReactNode; className?: string; triggerClassName?: string }) {
+  return (
+    <Collapsible className={cn("group/disclosure", className)}>
+      <CollapsibleTrigger
+        className={cn(
+          "inline-flex cursor-pointer items-center gap-1.5 rounded-md py-1 text-left font-semibold text-primary hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+          triggerClassName,
+        )}
+      >
+        <ChevronDownIcon className="size-4 -rotate-90 transition-transform group-data-[state=open]/disclosure:rotate-0" />
+        {summary}
+      </CollapsibleTrigger>
+      <CollapsibleContent className="data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down overflow-hidden">{children}</CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+/** Pressed-state toggle buttons in a row (scenario picker, event filter). Keeps button semantics with aria-pressed. */
+export function ToggleRow({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <div role="group" aria-label={label} className={cn("flex flex-wrap gap-1.5", className)}>
+      {children}
+    </div>
+  );
+}
+
+export const toggleButtonClass =
+  "h-9 rounded-full px-3.5 text-[0.9rem] font-medium aria-pressed:border-navy-soft aria-pressed:bg-navy-soft aria-pressed:text-white aria-pressed:hover:bg-navy-soft aria-pressed:hover:text-white";
+
+export type { IconName };
 
 export function BrandMark() {
   return (

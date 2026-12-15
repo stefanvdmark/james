@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Hand, Keyboard, Maximize, Minimize, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   SPLIT_PRESETS,
   moveWidget,
@@ -16,8 +18,9 @@ import { setPrefs, usePrefs } from "../lib/prefs";
 import { CHART_PROVIDERS, Chartplotter, type ChartStatus } from "../components/Chartplotter";
 import { NumericInstrument } from "../components/widgets/Numeric";
 import { WindInstrument } from "../components/widgets/Wind";
-import { Button, cx, DemoBadge, Dot, IconButton, Pill, Segmented, Sheet } from "../components/ui";
+import { Button, cx, DemoBadge, Dot, IconButton, Pill, Segmented, Sheet } from "../components/common";
 
+const SplitSelect = lazy(() => import("../components/SplitSelect"));
 const SPLIT_LABEL: Record<SplitPreset, string> = { "80/20": "80/20", "70/30": "70/30", "60/40": "60/40", chart: "Chart", instruments: "Instr." };
 
 export function HelmPage({ immersive, setImmersive }: { immersive: boolean; setImmersive: (v: boolean) => void }) {
@@ -46,15 +49,15 @@ export function HelmPage({ immersive, setImmersive }: { immersive: boolean; setI
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="helm" data-split={split} data-orientation={portrait ? "portrait" : "landscape"}>
       {/* compact helm bar: sources + controls */}
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line bg-surface px-2 text-xs">
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border bg-card px-2 text-xs">
         {fr.chart > 0 && (
-          <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-line px-2.5 py-1 font-semibold" data-testid="chart-source">
+          <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border px-2.5 py-1 font-semibold" data-testid="chart-source">
             <Dot state={chartTone} />
             <span className="truncate">
-              <span className="text-muted">Chart </span>
+              <span className="text-muted-foreground">Chart </span>
               {narrow ? info.name : info.sourceLabel}
             </span>
-            {provider === "opencpn-vnc" && <span className={cx("ml-1 hidden sm:inline", interactive ? "text-warn" : "text-muted")}>{interactive ? "· Interactive" : "· View only"}</span>}
+            {provider === "opencpn-vnc" && <span className={cx("ml-1 hidden sm:inline", interactive ? "text-warn" : "text-muted-foreground")}>{interactive ? "· Interactive" : "· View only"}</span>}
           </span>
         )}
         {fr.instruments > 0 && (
@@ -62,32 +65,23 @@ export function HelmPage({ immersive, setImmersive }: { immersive: boolean; setI
             {stream.feed === "demo" ? (
               <DemoBadge className="demo-stripes" />
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 font-semibold">
+              <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border px-2.5 py-1 font-semibold">
                 <Dot state={linkOk && instrumentSource?.state === "connected" ? "ok" : "warn"} />
                 <span className="truncate">
-                  <span className="text-muted">Instruments </span>
+                  <span className="hidden text-muted-foreground sm:inline">Instruments </span>
                   {instrumentSource?.state === "connected" ? "Signal K" : (instrumentSource?.state?.replace("_", " ") ?? "—")}
                 </span>
               </span>
             )}
           </span>
         )}
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
           {!narrow ? (
             <Segmented size="sm" label="Chart / instrument split" value={split} options={SPLIT_PRESETS.map((s) => ({ value: s, label: SPLIT_LABEL[s] }))} onChange={(v) => setPrefs({ helmSplit: v })} />
           ) : (
-            <select
-              aria-label="Chart / instrument split"
-              value={split}
-              onChange={(e) => setPrefs({ helmSplit: e.target.value as SplitPreset })}
-              className="h-9 rounded-lg border border-line bg-surface-2 px-2 text-xs"
-            >
-              {SPLIT_PRESETS.map((s) => (
-                <option key={s} value={s}>
-                  {SPLIT_LABEL[s]}
-                </option>
-              ))}
-            </select>
+            <Suspense fallback={<span className="inline-block h-9 w-[5.5rem] rounded-lg border border-border bg-muted/40" aria-hidden />}>
+              <SplitSelect value={split} options={SPLIT_PRESETS.map((s) => ({ value: s, label: SPLIT_LABEL[s] }))} onChange={(v) => setPrefs({ helmSplit: v })} />
+            </Suspense>
           )}
           {fr.chart > 0 && info.supportsInteraction && provider === "opencpn-vnc" && (
             <>
@@ -121,7 +115,7 @@ export function HelmPage({ immersive, setImmersive }: { immersive: boolean; setI
             )}
             {stream.feed === "demo" && fr.instruments > 0 && provider === "opencpn-vnc" && (
               <div className="pointer-events-none absolute bottom-2 left-2">
-                <Pill tone="neutral" className="bg-surface/90">
+                <Pill tone="neutral" className="bg-card/90">
                   Chart: live boat desktop · Instruments: demo
                 </Pill>
               </div>
@@ -130,7 +124,7 @@ export function HelmPage({ immersive, setImmersive }: { immersive: boolean; setI
         )}
         {fr.instruments > 0 && (
           <aside
-            className={cx("cqi scroll-thin min-h-0 min-w-0 overflow-y-auto bg-bg p-2", fr.chart > 0 && (portrait ? "border-t border-line" : "border-l border-line"), stream.feed === "demo" && "ring-2 ring-inset ring-demo/40")}
+            className={cx("cqi scroll-thin min-h-0 min-w-0 overflow-y-auto bg-background p-2", fr.chart > 0 && (portrait ? "border-t border-border" : "border-l border-border"), stream.feed === "demo" && "ring-2 ring-inset ring-demo/40")}
             style={{ flex: `${fr.instruments} 1 0` }}
             data-testid="instrument-panel"
             aria-label="Sailing instruments"
@@ -158,7 +152,7 @@ function InstrumentGrid({ layout, wide }: { layout: Layout; wide: boolean }) {
           <NumericInstrument key={w.id} widget={w} />
         ) : null,
       )}
-      {enabled.length === 0 && <p className="col-span-full p-4 text-center text-sm text-muted">No instruments selected. Use the sliders button to add some.</p>}
+      {enabled.length === 0 && <p className="col-span-full p-4 text-center text-sm text-muted-foreground">No instruments selected. Use the sliders button to add some.</p>}
     </div>
   );
 }
@@ -195,19 +189,19 @@ function HelmConfig({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Sheet open={open} onClose={onClose} title="Helm layout">
       <section className="mb-6">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Default split (all displays)</h3>
+        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Default split (all displays)</h3>
         <Segmented label="Default split" value={split} options={SPLIT_PRESETS.map((s) => ({ value: s, label: SPLIT_LABEL[s] }))} onChange={(v) => void save({ ...draft, helm: { split: v, chartProvider: provider } })} />
         {prefs.helmSplit && (
-          <p className="mt-2 text-xs text-muted">
+          <p className="mt-2 text-xs text-muted-foreground">
             This display uses its own split ({SPLIT_LABEL[prefs.helmSplit]}).{" "}
-            <button type="button" className="font-semibold text-accent underline" onClick={() => setPrefs({ helmSplit: null })}>
+            <button type="button" className="font-semibold text-primary underline" onClick={() => setPrefs({ helmSplit: null })}>
               Follow the default
             </button>
           </p>
         )}
       </section>
       <section className="mb-6">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Chartplotter</h3>
+        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Chartplotter</h3>
         <Segmented
           label="Chartplotter provider"
           value={provider}
@@ -219,14 +213,14 @@ function HelmConfig({ open, onClose }: { open: boolean; onClose: () => void }) {
         />
       </section>
       <section>
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Instruments (all displays)</h3>
-        <ul className="divide-y divide-line rounded-xl border border-line">
+        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Instruments (all displays)</h3>
+        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-muted/20">
           {draft.widgets.map((w, i) => (
             <li key={w.id} className="flex items-center gap-2 px-3 py-2" data-testid={`helm-widget-${w.id}`}>
-              <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3">
-                <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={w.enabled} onChange={(e) => void save(toggleWidget(draft, w.id, e.target.checked))} />
-                <span className="text-sm">{widgetLabel(w, labels)}</span>
-              </label>
+              <Label htmlFor={`helm-w-${w.id}`} className="flex min-h-11 flex-1 cursor-pointer items-center gap-3 font-normal">
+                <Switch id={`helm-w-${w.id}`} checked={w.enabled} onCheckedChange={(v) => void save(toggleWidget(draft, w.id, v))} />
+                <span className={cx("text-sm", !w.enabled && "text-muted-foreground")}>{widgetLabel(w, labels)}</span>
+              </Label>
               <IconButton label="Move up" disabled={i === 0 || saving} onClick={() => void save(moveWidget(draft, w.id, -1))} className="h-10 min-w-10">
                 <ArrowUp size={16} />
               </IconButton>
@@ -236,8 +230,8 @@ function HelmConfig({ open, onClose }: { open: boolean; onClose: () => void }) {
             </li>
           ))}
         </ul>
-        {error && <p className="mt-2 text-sm text-crit">{error}</p>}
-        <p className="mt-2 text-xs text-muted">Saved on the boat server as versioned JSON and shared by every display.</p>
+        {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
+        <p className="mt-2 text-xs text-muted-foreground">Saved on the boat server as versioned JSON and shared by every display.</p>
         <Button className="mt-4" size="sm" onClick={() => void boot.resetLayout("helm")}>
           <RotateCcw size={14} /> Reset to default layout
         </Button>

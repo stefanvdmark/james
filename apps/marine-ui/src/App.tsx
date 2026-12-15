@@ -6,7 +6,7 @@ import { navigate, usePath, useQuery } from "./lib/router";
 import { setPrefs, usePrefs } from "./lib/prefs";
 import { store } from "./lib/store";
 import { BottomNav, NavRail, StatusBar } from "./components/Shell";
-import { Button } from "./components/ui";
+import { Button } from "./components/common";
 import { OverviewPage } from "./pages/Overview";
 import { HelmPage } from "./pages/Helm";
 import { AnchorPage } from "./pages/Anchor";
@@ -43,7 +43,7 @@ export function App() {
 
   if (phase.kind === "loading") {
     return (
-      <div className="flex h-full items-center justify-center text-muted">
+      <div className="flex h-full items-center justify-center text-muted-foreground">
         <Loader2 className="animate-spin" />
       </div>
     );
@@ -53,7 +53,7 @@ export function App() {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
         <p className="font-semibold">Cannot reach the James server</p>
-        <p className="text-sm text-muted">{phase.message}</p>
+        <p className="text-sm text-muted-foreground">{phase.message}</p>
         <Button onClick={() => void load()}>
           <RefreshCw size={16} /> Try again
         </Button>

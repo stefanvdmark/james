@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { WAITLIST_CONSENT_TEXT, WAITLIST_CONSENT_VERSION, WAITLIST_PILOT_TEXT, type PublicConfig } from "@james/shared";
-import "./site.css";
+import "./content.css";
 import { Footer, SiteHeader } from "./chrome";
 
 /**

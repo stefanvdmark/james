@@ -4,7 +4,7 @@ import { useBootstrap } from "../lib/bootstrap";
 import { navigate } from "../lib/router";
 import { usePrefs } from "../lib/prefs";
 import { VncView, type VncStatus } from "../components/VncView";
-import { Button, Dot, IconButton, Pill } from "../components/ui";
+import { Button, Dot, IconButton, Pill } from "../components/common";
 
 /** Full shared desktop (OpenPlotter, OpenCPN, settings) — separate from the Helm chart pane. */
 export function RemoteDesktopPage() {
@@ -17,7 +17,7 @@ export function RemoteDesktopPage() {
   const fullscreen = () => document.getElementById("desktop-pane")?.requestFullscreen?.().catch(() => {});
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-surface px-2">
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-card px-2">
         <IconButton label="Back to applications" onClick={() => navigate("/apps")} className="h-9 min-w-9">
           <ArrowLeft size={17} />
         </IconButton>
@@ -47,10 +47,10 @@ export function RemoteDesktopPage() {
           )}
         </div>
       </div>
-      <div id="desktop-pane" className="relative min-h-0 flex-1 bg-bg">
+      <div id="desktop-pane" className="relative min-h-0 flex-1 bg-background">
         <VncView interactive={interactive} keypad={keypad} quality={prefs.vncQuality} onStatus={setStatus} />
       </div>
-      <p className="shrink-0 border-t border-line bg-surface px-3 py-1.5 text-[11px] text-faint">
+      <p className="shrink-0 border-t border-border bg-card px-3 py-1.5 text-[11px] text-faint">
         This is the boat's one shared desktop. Everyone connected sees the same screen, and in interactive mode input from all viewers goes to the same mouse and keyboard.
       </p>
     </div>

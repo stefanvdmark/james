@@ -29,6 +29,23 @@ or cache service. The optional journal CMS (Ghost, `deploy/cms`) is a separate s
 reads over HTTPS; Brevo is an external API. Neither exists in onboard mode, and neither is in the
 local monitoring or alarm path.
 
+## UI components and styling
+
+- `apps/site` and `apps/dashboard` share `packages/ui` (`@james/ui`): shadcn/ui components
+  (new-york-v4 sources, MIT, copied in and adapted — button, badge, card, alert, input, label,
+  textarea, checkbox, collapsible, accordion, table, progress) on Radix primitives, with
+  the James palette in `packages/ui/src/theme.css` (Tailwind CSS 4, built by `@tailwindcss/vite`).
+- Page layout (hero, sections, pillars, prose, charts, power flow, header/footer grids) is still
+  hand-written CSS (`apps/site/src/site.css`, `apps/dashboard/src/styles.css`), imported into the
+  cascade layer `legacy`, which sits below Tailwind's `components` and `utilities` layers:
+  `@layer theme, base, legacy, components, utilities`. `legacy-base.css` restores the browser
+  typography defaults that Tailwind's preflight removes, so that layout CSS renders as before.
+- The server-rendered content pages ship no JavaScript, so they use only static markup
+  (`buttonVariants`, `Badge`, `Card`); Radix behaviour (accordion, checkbox, collapsible) is used
+  only on the client-rendered homepage and dashboard.
+- Stable test hooks kept on purpose: `.j-tile`, `.j-tile-label`, `.j-event`, `.j-health-row`,
+  `.s-preview`, `.s-prose`, the pillar ids and `#waitlist`.
+
 ## Public content (v0.2)
 
 - Content pages are rendered on the server with React (`renderToStaticMarkup`) from components in

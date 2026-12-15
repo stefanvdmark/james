@@ -45,32 +45,51 @@ for (const f of ["install.sh", "uninstall.sh"]) {
   fs.chmodSync(path.join(out, f), 0o755);
 }
 // Licence texts of the third-party code bundled into server.mjs and the UI (see LICENSES.md).
-const req = createRequire(path.join(root, "apps/marine-ui/package.json"));
 const reqServer = createRequire(path.join(server, "package.json"));
 const third = path.join(out, "app/THIRD-PARTY-LICENSES");
 fs.mkdirSync(third, { recursive: true });
-const pkgDir = (r, name) => path.dirname(r.resolve(`${name}/package.json`));
-const bundled = [
-  [req, "react"], [req, "react-dom"], [req, "lucide-react"], [req, "@novnc/novnc"], [req, "@fontsource-variable/inter"],
-  [reqServer, "ws"], [reqServer, "zod"],
-];
-for (const [r, name] of bundled) {
-  let dir;
+const pkgDirFrom = (r, name) => {
   try {
-    dir = pkgDir(r, name);
+    return path.dirname(r.resolve(`${name}/package.json`));
   } catch {
     // packages without an exported package.json: walk up from the entry point
-    dir = path.dirname(r.resolve(name));
+    let dir = path.dirname(r.resolve(name));
     while (!fs.existsSync(path.join(dir, "package.json"))) dir = path.dirname(dir);
+    return dir;
   }
+};
+// UI: every runtime dependency of @james/marine-ui, followed transitively (a superset of what
+// Vite actually bundles, e.g. all Radix primitives behind the radix-ui umbrella package).
+// Resolved like Node does (ancestor node_modules folders), without relying on "exports".
+const findPkg = (fromDir, name) => {
+  for (let d = fromDir; ; d = path.dirname(d)) {
+    const cand = path.join(d, "node_modules", name, "package.json");
+    if (fs.existsSync(cand)) return path.dirname(fs.realpathSync(cand));
+    if (path.dirname(d) === d) throw new Error(`Cannot find ${name} from ${fromDir}`);
+  }
+};
+const readPkg = (dir) => JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+const shipped = new Map();
+const walk = (fromDir, deps) => {
+  for (const name of Object.keys(deps ?? {})) {
+    if (name.startsWith("@james/")) continue;
+    const dir = findPkg(fromDir, name);
+    if (shipped.has(dir)) continue;
+    shipped.set(dir, { name, dir });
+    walk(dir, readPkg(dir).dependencies);
+  }
+};
+const uiDir = path.join(root, "apps/marine-ui");
+walk(uiDir, readPkg(uiDir).dependencies);
+// Server: bundled into server.mjs by esbuild.
+for (const name of ["ws", "zod"]) shipped.set(name, { name, dir: pkgDirFrom(reqServer, name) });
+if (![...shipped.values()].some((p) => p.name === "scheduler")) throw new Error("scheduler (react-dom) licence missing");
+for (const { name, dir } of shipped.values()) {
   const lic = fs.readdirSync(dir).find((f) => /^licen[cs]e/i.test(f));
   if (!lic) throw new Error(`No licence file for ${name}`);
   fs.copyFileSync(path.join(dir, lic), path.join(third, `${name.replace("/", "__")}.${lic}`));
   if (name === "@novnc/novnc") fs.copyFileSync(path.join(dir, "vendor/pako/LICENSE"), path.join(third, "@novnc__novnc.vendor-pako.LICENSE"));
 }
-// scheduler is a dependency of react-dom
-const sched = path.dirname(createRequire(path.join(pkgDir(req, "react-dom"), "package.json")).resolve("scheduler/package.json"));
-fs.copyFileSync(path.join(sched, "LICENSE"), path.join(third, "scheduler.LICENSE"));
 
 fs.writeFileSync(path.join(out, "VERSION"), version + "\n");
 

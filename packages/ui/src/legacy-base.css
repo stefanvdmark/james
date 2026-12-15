@@ -1,0 +1,22 @@
+/*
+ * Migration shim: browser default typography for the page styles that predate
+ * shadcn/ui. Tailwind's preflight removes these defaults; restoring them in
+ * the `legacy` layer keeps the existing layouts unchanged. Anything styled with
+ * utility classes (all shadcn components) is unaffected, since utilities sit in
+ * a higher layer. Remove once the legacy page CSS is gone.
+ */
+@layer legacy {
+  h1 { font-size: 2em; margin-block: 0.67em; font-weight: 700; }
+  h2 { font-size: 1.5em; margin-block: 0.83em; font-weight: 700; }
+  h3 { font-size: 1.17em; margin-block: 1em; font-weight: 700; }
+  h4 { margin-block: 1.33em; font-weight: 700; }
+  p, dl, pre { margin-block: 1em; }
+  blockquote, figure { margin: 1em 40px; }
+  ul, ol { margin-block: 1em; padding-inline-start: 40px; }
+  ul { list-style: disc; }
+  ol { list-style: decimal; }
+  li > ul, li > ol { margin-block: 0; }
+  dd { margin-inline-start: 40px; }
+  a { text-decoration: underline; }
+  img, svg, video, canvas { display: inline; vertical-align: baseline; }
+}

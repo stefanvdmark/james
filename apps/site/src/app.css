@@ -1,0 +1,6 @@
+/* Homepage and privacy page: James design system, the embedded dashboard preview and the site layout CSS. */
+@import "@james/ui/theme.css";
+@import "@james/ui/legacy-base.css";
+@source "../../dashboard/src";
+@import "@james/dashboard/styles.css" layer(legacy);
+@import "./site.css" layer(legacy);

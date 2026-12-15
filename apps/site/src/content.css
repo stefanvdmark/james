@@ -1,0 +1,4 @@
+/* Server-rendered pages (story, roadmap, journal): James design system and the site layout CSS. */
+@import "@james/ui/theme.css";
+@import "@james/ui/legacy-base.css";
+@import "./site.css" layer(legacy);

@@ -1,3 +1,4 @@
+import type * as React from "react";
 import {
   MEASUREMENTS,
   MEASUREMENT_IDS,
@@ -7,7 +8,19 @@ import {
   type ConnectionHealth,
   type StateSnapshot,
 } from "@james/shared";
-import { Icon, QualityBadge } from "./ui";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@james/ui/table";
+import { CardHeading, Disclosure, Panel, QualityBadge, SectionTitle, StatusBadge } from "./ui";
+
+/** One row in the health lists. `j-health-row` is a stable hook for tests. */
+function HealthRow({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="j-health-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b border-[#ece7de] py-2.5 last:border-b-0 [&>p]:col-span-full [&>p]:m-0 [&>p]:text-[0.86rem] [&>p]:text-muted-foreground">
+      {children}
+    </div>
+  );
+}
+
+const techTable = "font-mono text-[0.78rem] [&_td]:h-auto [&_td]:px-1.5 [&_td]:py-1 [&_td]:align-top [&_td]:whitespace-normal [&_td]:[overflow-wrap:anywhere] [&_th]:h-auto [&_th]:px-1.5 [&_th]:py-1";
 
 const FRIENDLY: Record<ConnectionHealth["kind"], string> = {
   simulator: "Demo simulator (stands in for the boat's systems)",
@@ -32,12 +45,12 @@ function connectionText(c: ConnectionHealth, boatNow: number): string {
   }
 }
 
-const STATUS_BADGE: Record<ConnectionHealth["status"], { cls: string; label: string; icon: "check" | "clock" | "alert" | "question" }> = {
-  connected: { cls: "j-q-ok", label: "Connected", icon: "check" },
-  connecting: { cls: "j-q-missing", label: "Connecting", icon: "clock" },
-  disconnected: { cls: "j-q-stale", label: "Disconnected", icon: "alert" },
-  error: { cls: "j-sev-alarm", label: "Error", icon: "alert" },
-  disabled: { cls: "j-q-missing", label: "Off", icon: "question" },
+const STATUS_BADGE: Record<ConnectionHealth["status"], { tone: "ok" | "warn" | "danger" | "neutral"; label: string; icon: "check" | "clock" | "alert" | "question" }> = {
+  connected: { tone: "ok", label: "Connected", icon: "check" },
+  connecting: { tone: "neutral", label: "Connecting", icon: "clock" },
+  disconnected: { tone: "warn", label: "Disconnected", icon: "alert" },
+  error: { tone: "danger", label: "Error", icon: "alert" },
+  disabled: { tone: "neutral", label: "Off", icon: "question" },
 };
 
 export function Health({ snapshot, linkStatus }: { snapshot: StateSnapshot; linkStatus: string }) {
@@ -50,124 +63,122 @@ export function Health({ snapshot, linkStatus }: { snapshot: StateSnapshot; link
   return (
     <div>
       <h1>System health</h1>
-      <div className="j-card">
-        <h3>Connections</h3>
-        <div className="j-health-row">
+      <Panel>
+        <CardHeading>Connections</CardHeading>
+        <HealthRow>
           <strong>This screen ↔ James</strong>
-          <span className={`j-badge ${linkStatus === "live" ? "j-q-ok" : "j-q-stale"}`}>
-            <Icon name={linkStatus === "live" ? "check" : "clock"} size={12} />
+          <StatusBadge tone={linkStatus === "live" ? "ok" : "warn"} icon={linkStatus === "live" ? "check" : "clock"}>
             {linkStatus === "live" ? "Live" : "Reconnecting"}
-          </span>
-        </div>
-        {snapshot.connections.length === 0 && <p className="j-empty">No data sources are configured.</p>}
+          </StatusBadge>
+        </HealthRow>
+        {snapshot.connections.length === 0 && <p className="m-0 py-6 text-center text-muted-foreground">No data sources are configured.</p>}
         {snapshot.connections.map((c) => {
           const b = STATUS_BADGE[c.status];
           return (
-            <div className="j-health-row" key={c.id}>
+            <HealthRow key={c.id}>
               <strong>{FRIENDLY[c.kind] ?? c.label}</strong>
-              <span className={`j-badge ${b.cls}`}>
-                <Icon name={b.icon} size={12} />
+              <StatusBadge tone={b.tone} icon={b.icon}>
                 {b.label}
-              </span>
+              </StatusBadge>
               <p>{connectionText(c, boatNow)}</p>
-            </div>
+            </HealthRow>
           );
         })}
-      </div>
+      </Panel>
 
-      <h2 className="j-section-title">Sensors and readings</h2>
-      <div className="j-card">
+      <SectionTitle>Sensors and readings</SectionTitle>
+      <Panel>
         {configured.map((id) => {
           const m = snapshot.measurements[id]!;
           return (
-            <div className="j-health-row" key={id}>
+            <HealthRow key={id}>
               <span>
-                <strong>{MEASUREMENTS[id].label}</strong> <span className="j-muted">· {m.quality === "ok" || m.quality === "stale" ? formatMeasurement(m) : "—"}</span>
+                <strong>{MEASUREMENTS[id].label}</strong>{" "}
+                <span className="text-muted-foreground">· {m.quality === "ok" || m.quality === "stale" ? formatMeasurement(m) : "—"}</span>
               </span>
               <QualityBadge quality={m.quality} />
               <p>
                 {qualityExplanation(m.quality, m.reason, m.staleAfterSec)}
                 {m.ageSec !== null && m.quality !== "missing" ? ` Last fresh reading ${formatDuration(m.ageSec)} ago.` : ""}
               </p>
-            </div>
+            </HealthRow>
           );
         })}
-      </div>
+      </Panel>
 
-      <details className="j-tech">
-        <summary>Technical view</summary>
-        <p className="j-small j-muted">
+      <Disclosure summary="Technical view" className="mt-4">
+        <p className="my-2 text-sm text-muted-foreground">
           Source references, timestamps and connection details for troubleshooting. Times are ISO 8601 (UTC). Observed = time reported by the
           source; received = time James received it (used for freshness).
         </p>
-        <div className="j-card j-table-scroll">
-          <table className="j-tech-table">
-            <thead>
-              <tr>
-                <th scope="col">Measurement</th>
-                <th scope="col">Source</th>
-                <th scope="col">Value (canonical)</th>
-                <th scope="col">Quality</th>
-                <th scope="col">Observed</th>
-                <th scope="col">Received</th>
-                <th scope="col">Stale after</th>
-              </tr>
-            </thead>
-            <tbody>
+        <Panel className="p-2">
+          <Table className={techTable}>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Measurement</TableHead>
+                <TableHead scope="col">Source</TableHead>
+                <TableHead scope="col">Value (canonical)</TableHead>
+                <TableHead scope="col">Quality</TableHead>
+                <TableHead scope="col">Observed</TableHead>
+                <TableHead scope="col">Received</TableHead>
+                <TableHead scope="col">Stale after</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {MEASUREMENT_IDS.map((id) => {
                 const m = snapshot.measurements[id]!;
                 return (
-                  <tr key={id}>
-                    <td>{id}</td>
-                    <td>{m.source ? `${m.source.adapter}: ${m.source.ref}${m.source.label ? ` (${m.source.label})` : ""}` : "—"}</td>
-                    <td>
+                  <TableRow key={id}>
+                    <TableCell>{id}</TableCell>
+                    <TableCell>{m.source ? `${m.source.adapter}: ${m.source.ref}${m.source.label ? ` (${m.source.label})` : ""}` : "—"}</TableCell>
+                    <TableCell>
                       {m.value === null ? "null" : String(m.value)} {m.unit}
-                    </td>
-                    <td>
+                    </TableCell>
+                    <TableCell>
                       {m.quality}
                       {m.reason ? ` / ${m.reason}` : ""}
-                    </td>
-                    <td>{m.observedAt ?? "—"}</td>
-                    <td>{m.receivedAt ?? "—"}</td>
-                    <td>{m.staleAfterSec} s</td>
-                  </tr>
+                    </TableCell>
+                    <TableCell>{m.observedAt ?? "—"}</TableCell>
+                    <TableCell>{m.receivedAt ?? "—"}</TableCell>
+                    <TableCell>{m.staleAfterSec} s</TableCell>
+                  </TableRow>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
-        <div className="j-card j-table-scroll" style={{ marginTop: 12 }}>
-          <table className="j-tech-table">
-            <thead>
-              <tr>
-                <th scope="col">Connection</th>
-                <th scope="col">Status</th>
-                <th scope="col">Last message</th>
-                <th scope="col">Details</th>
-              </tr>
-            </thead>
-            <tbody>
+            </TableBody>
+          </Table>
+        </Panel>
+        <Panel className="mt-3 p-2">
+          <Table className={techTable}>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Connection</TableHead>
+                <TableHead scope="col">Status</TableHead>
+                <TableHead scope="col">Last message</TableHead>
+                <TableHead scope="col">Details</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {snapshot.connections.map((c) => (
-                <tr key={c.id}>
-                  <td>{c.id}</td>
-                  <td>{c.status}</td>
-                  <td>{c.lastMessageAt ?? "—"}</td>
-                  <td>
+                <TableRow key={c.id}>
+                  <TableCell>{c.id}</TableCell>
+                  <TableCell>{c.status}</TableCell>
+                  <TableCell>{c.lastMessageAt ?? "—"}</TableCell>
+                  <TableCell>
                     {Object.entries(c.technical ?? {})
                       .map(([k, v]) => `${k}=${v}`)
                       .join("; ")}
                     {c.lastError ? `; lastError=${c.lastError}` : ""}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="j-small j-muted">
-          API: <code>GET /api/v1/state</code>, <code>/api/v1/events</code>, <code>/api/v1/history</code>; live updates over{" "}
-          <code>/api/v1/ws</code>. Snapshot generated {snapshot.generatedAt}.
+            </TableBody>
+          </Table>
+        </Panel>
+        <p className="my-2 text-sm text-muted-foreground">
+          API: <code>GET /api/v1/state</code>, <code>/api/v1/events</code>, <code>/api/v1/history</code>; live updates over <code>/api/v1/ws</code>.
+          Snapshot generated {snapshot.generatedAt}.
         </p>
-      </details>
+      </Disclosure>
     </div>
   );
 }

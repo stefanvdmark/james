@@ -105,6 +105,7 @@ apps/site        Landing page + privacy notice (React, Vite)
 apps/dashboard   James interface for demo and onboard (React, Vite)
 apps/core        Node.js service: state, adapters, events, assistant, waiting list, CLI
 packages/shared  Runtime-validated schemas (zod), measurement catalogue, formatting
+packages/ui      Shared shadcn/ui components and theme (Tailwind CSS 4) for site and dashboard
 fixtures         Fictional vessel, scenario definitions, demo reference notes
 deploy/demo      Public demo Compose file + env example + notes
 deploy/onboard   Onboard Compose file, mapping/vessel examples + integration notes

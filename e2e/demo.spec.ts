@@ -28,10 +28,10 @@ test.describe("landing page", () => {
     // Consent v2 discloses the e-mail service in the form itself.
     await expect(page.getByText(/Emails about James are sent through Brevo/)).toBeVisible();
     const submit = page.getByRole("button", { name: "Join the waiting list" });
-    await page.getByLabel("Email address").fill("not-an-email");
+    await page.getByLabel("Email address", { exact: true }).fill("not-an-email");
     await submit.click();
     await expect(page.getByRole("alert")).toContainText("valid email");
-    await page.getByLabel("Email address").fill(`e2e-${Date.now()}@example.com`);
+    await page.getByLabel("Email address", { exact: true }).fill(`e2e-${Date.now()}@example.com`);
     await submit.click();
     await expect(page.getByRole("alert")).toContainText("tick the box");
     await page.getByLabel(/email me occasional updates/).check();

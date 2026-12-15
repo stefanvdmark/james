@@ -4,7 +4,7 @@ import { resolveAppUrl, type ChartProviderId } from "@james/marine";
 import { useBootstrap } from "../lib/bootstrap";
 import { getPrefs } from "../lib/prefs";
 import { VncView, type VncStatus } from "./VncView";
-import { Button } from "./ui";
+import { Button } from "./common";
 
 export interface ChartProviderInfo {
   id: ChartProviderId;
@@ -76,11 +76,11 @@ function FreeboardFrame({ onStatus }: { onStatus?: (s: ChartStatus) => void }) {
   }
   if (!embeddable) {
     return (
-      <div className="flex h-full items-center justify-center bg-bg p-6">
-        <div className="max-w-md rounded-2xl border border-line bg-surface p-6 text-center">
-          <MapPinned className="mx-auto mb-3 text-muted" size={30} />
+      <div className="flex h-full items-center justify-center bg-background p-6">
+        <div className="max-w-md rounded-2xl border border-border bg-card p-6 text-center">
+          <MapPinned className="mx-auto mb-3 text-muted-foreground" size={30} />
           <h3 className="mb-2 text-base font-semibold">Open Freeboard-SK</h3>
-          <p className="mb-4 text-sm text-muted">
+          <p className="mb-4 text-sm text-muted-foreground">
             {mixed
               ? "James is open over HTTPS but Freeboard-SK is served over plain HTTP by Signal K, so the browser will not show it inside this page. Open it in its own tab, or expose Signal K over HTTPS (see DEPLOYMENT.md)."
               : "Embedding is turned off for Freeboard-SK in the configuration."}
@@ -96,7 +96,7 @@ function FreeboardFrame({ onStatus }: { onStatus?: (s: ChartStatus) => void }) {
     <iframe
       title="Freeboard-SK chartplotter"
       src={url}
-      className="h-full w-full border-0 bg-bg"
+      className="h-full w-full border-0 bg-background"
       // Freeboard runs in its own (Signal K) origin; it cannot reach James's cookies or DOM.
       sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
       referrerPolicy="no-referrer"
@@ -107,10 +107,10 @@ function FreeboardFrame({ onStatus }: { onStatus?: (s: ChartStatus) => void }) {
 
 function Unavailable({ title, body }: { title: string; body: string }) {
   return (
-    <div className="flex h-full items-center justify-center bg-bg p-6 text-center">
+    <div className="flex h-full items-center justify-center bg-background p-6 text-center">
       <div>
         <p className="font-medium">{title}</p>
-        <p className="mt-1 text-sm text-muted">{body}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{body}</p>
       </div>
     </div>
   );

@@ -1,4 +1,6 @@
 import type { PublicConfig, ScenarioActionId, ScenarioId, StateSnapshot } from "@james/shared";
+import { Button } from "@james/ui/button";
+import { Disclosure, ToggleRow, toggleButtonClass } from "./ui";
 
 export function DemoControls({
   config,
@@ -22,58 +24,57 @@ export function DemoControls({
   const sc = snapshot.scenario;
   if (!sc || !config.demo) return null;
   return (
-    <section className="j-demo" aria-labelledby="j-demo-title">
-      <div className="j-demo-inner">
-        <h2 className="j-demo-label" id="j-demo-title" style={{ margin: 0 }}>
+    <section className="border-b bg-card px-4 py-3" aria-labelledby="j-demo-title">
+      <div className="mx-auto grid max-w-[1360px] gap-2.5">
+        <h2 className="m-0 text-xs font-bold tracking-[0.06em] text-muted-foreground uppercase" id="j-demo-title">
           Demo scenario · simulated data for a fictional boat
         </h2>
-        <div className="j-seg" role="group" aria-label="Choose a scenario">
+        <ToggleRow label="Choose a scenario">
           {config.demo.scenarios.map((s) => (
-            <button key={s.id} type="button" aria-pressed={s.id === sc.id} disabled={busy} onClick={() => s.id !== sc.id && onScenario(s.id)}>
-              {s.title}
-            </button>
-          ))}
-        </div>
-        <p className="j-demo-setting">
-          <strong>Starting point:</strong> {sc.setting}
-        </p>
-        <div className="j-demo-actions">
-          {sc.actions.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              className="j-btn j-btn-primary"
-              disabled={busy || !a.enabled}
-              title={a.description}
-              onClick={() => onAction(a.id)}
+            <Button
+              key={s.id}
+              variant="outline"
+              className={toggleButtonClass}
+              aria-pressed={s.id === sc.id}
+              disabled={busy}
+              onClick={() => s.id !== sc.id && onScenario(s.id)}
             >
-              {a.label}
-            </button>
+              {s.title}
+            </Button>
           ))}
-          <button type="button" className="j-btn j-btn-secondary" disabled={busy} onClick={() => onAdvance(60)}>
+        </ToggleRow>
+        <p className="m-0 text-[0.92rem] text-muted-foreground">
+          <strong className="text-foreground">Starting point:</strong> {sc.setting}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {sc.actions.map((a) => (
+            <Button key={a.id} disabled={busy || !a.enabled} title={a.description} onClick={() => onAction(a.id)}>
+              {a.label}
+            </Button>
+          ))}
+          <Button variant="outline" disabled={busy} onClick={() => onAdvance(60)}>
             Skip ahead 1 min
-          </button>
-          <button type="button" className="j-btn j-btn-secondary" disabled={busy} onClick={() => onAdvance(300)}>
+          </Button>
+          <Button variant="outline" disabled={busy} onClick={() => onAdvance(300)}>
             Skip ahead 5 min
-          </button>
-          <button type="button" className="j-btn j-btn-ghost" disabled={busy} onClick={onReset}>
+          </Button>
+          <Button variant="link" className="px-1.5" disabled={busy} onClick={onReset}>
             Reset scenario
-          </button>
+          </Button>
         </div>
         {error && (
-          <p className="j-error" role="alert" style={{ margin: 0 }}>
+          <p className="m-0 text-sm font-medium text-destructive" role="alert">
             {error}
           </p>
         )}
-        <details className="j-demo-guide">
-          <summary>How to explore this scenario</summary>
-          <ol>
+        <Disclosure summary="How to explore this scenario" className="text-[0.9rem] text-muted-foreground">
+          <ol className="m-0 mt-1.5 list-decimal pl-5">
             {sc.guide.map((g) => (
               <li key={g}>{g}</li>
             ))}
           </ol>
-          {sc.skippedSec > 0 && <p>Simulated time has been moved ahead by {Math.round(sc.skippedSec / 60)} min.</p>}
-        </details>
+          {sc.skippedSec > 0 && <p className="m-0 mt-1.5">Simulated time has been moved ahead by {Math.round(sc.skippedSec / 60)} min.</p>}
+        </Disclosure>
       </div>
     </section>
   );

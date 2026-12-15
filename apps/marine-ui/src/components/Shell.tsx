@@ -22,7 +22,7 @@ import { navigate, usePath } from "../lib/router";
 import { setPrefs, usePrefs } from "../lib/prefs";
 import { store } from "../lib/store";
 import { api } from "../lib/api";
-import { Button, cx, DemoBadge, Dot, IconButton, Sheet } from "./ui";
+import { Button, cx, DemoBadge, Dot, IconButton, Sheet, StatusAlert } from "./common";
 
 export const NAV = [
   { path: "/", label: "Overview", icon: LayoutDashboard },
@@ -106,7 +106,7 @@ function FreshnessIndicator() {
   const label = !linkOk ? "Offline" : age === null ? "No data" : age < 10 ? "Live" : formatAge(age);
   return (
     <span
-      className={cx("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold", state === "crit" ? "border-crit text-crit" : state === "warn" ? "border-warn/60 text-warn" : "border-line text-muted")}
+      className={cx("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold", state === "crit" ? "border-destructive text-destructive" : state === "warn" ? "border-warn/60 text-warn" : "border-border text-muted-foreground")}
       title={linkOk ? "Connected to the James server; newest value age" : "No connection to the James server"}
       data-testid="freshness"
     >
@@ -143,8 +143,8 @@ function ModeSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
             </Button>
           ))}
         </div>
-        {error && <p className="mt-3 text-sm text-crit">{error}</p>}
-        <p className="mt-4 text-xs text-muted">
+        {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
+        <p className="mt-4 text-xs text-muted-foreground">
           The operating mode describes the boat's situation for James. Changing it never switches equipment, alarms or navigation systems.
           {boot.mode.changedAt && ` Last changed ${new Date(boot.mode.changedAt).toLocaleString()}.`}
         </p>
@@ -164,19 +164,19 @@ export function StatusBar({ immersive, onExitImmersive }: { immersive: boolean; 
   const nextTheme = prefs.theme === "night" ? "red" : prefs.theme === "red" ? "day" : "night";
   const ThemeIcon = prefs.theme === "day" ? Sun : prefs.theme === "red" ? SunMoon : Moon;
   return (
-    <header className={cx("safe-t z-30 flex shrink-0 items-center gap-2 border-b border-line bg-surface/95 px-2 backdrop-blur sm:gap-3 sm:px-3", immersive ? "h-11" : "h-14")} data-testid="statusbar">
+    <header className={cx("safe-t z-30 flex shrink-0 items-center gap-2 border-b border-border bg-card/95 px-2 backdrop-blur sm:gap-3 sm:px-3", immersive ? "h-11" : "h-14")} data-testid="statusbar">
       <button type="button" onClick={() => navigate("/")} className="flex items-center gap-2 rounded-lg pr-1" aria-label="James — Overview">
         <Mark size={immersive ? 22 : 26} />
         <span className="hidden text-[15px] font-semibold tracking-tight md:inline">James</span>
       </button>
-      <span className="hidden h-5 w-px bg-line md:block" />
-      <span className="min-w-0 truncate text-sm font-medium text-muted" data-testid="vessel-name">
+      <span className="hidden h-5 w-px bg-border md:block" />
+      <span className="min-w-0 truncate text-sm font-medium text-muted-foreground" data-testid="vessel-name">
         {boot.vessel.name}
       </span>
       <button
         type="button"
         onClick={() => setModeOpen(true)}
-        className="shrink-0 rounded-full border border-accent/50 px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-accent hover:bg-accent/10"
+        className="shrink-0 rounded-full border border-primary/50 px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-primary hover:bg-primary/10"
         data-testid="vessel-mode"
         aria-label={`Vessel mode: ${VESSEL_MODE_LABEL[boot.mode.mode]}. Change`}
       >
@@ -188,7 +188,7 @@ export function StatusBar({ immersive, onExitImmersive }: { immersive: boolean; 
           <button
             type="button"
             onClick={() => setWarnOpen(true)}
-            className={cx("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold", crit ? "border-crit bg-crit/15 text-crit" : "border-warn/60 bg-warn/10 text-warn")}
+            className={cx("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold", crit ? "border-destructive bg-destructive/15 text-destructive" : "border-warn/60 bg-warn/10 text-warn")}
             aria-label={`${warnings.length} active warnings`}
             data-testid="warnings"
           >
@@ -214,9 +214,10 @@ export function StatusBar({ immersive, onExitImmersive }: { immersive: boolean; 
       <Sheet open={warnOpen} onClose={() => setWarnOpen(false)} title="Active warnings">
         <ul className="space-y-3">
           {warnings.map((w) => (
-            <li key={w.id} className={cx("rounded-xl border p-3", w.level === "crit" ? "border-crit bg-crit/10" : "border-warn/60 bg-warn/10")}>
-              <p className={cx("font-semibold", w.level === "crit" ? "text-crit" : "text-warn")}>{w.title}</p>
-              {w.detail && <p className="mt-1 text-sm text-muted">{w.detail}</p>}
+            <li key={w.id}>
+              <StatusAlert tone={w.level} icon={<AlertTriangle />} title={w.title}>
+                {w.detail}
+              </StatusAlert>
             </li>
           ))}
         </ul>
@@ -229,7 +230,7 @@ export function StatusBar({ immersive, onExitImmersive }: { immersive: boolean; 
 export function NavRail() {
   const path = usePath();
   return (
-    <nav aria-label="Main" className="hidden w-[84px] shrink-0 flex-col items-stretch gap-1 border-r border-line bg-surface px-2 py-3 md:flex">
+    <nav aria-label="Main" className="hidden w-[84px] shrink-0 flex-col items-stretch gap-1 border-r border-border bg-card px-2 py-3 md:flex">
       {NAV.map((n) => {
         const active = n.path === "/" ? path === "/" : path.startsWith(n.path);
         return (
@@ -241,7 +242,7 @@ export function NavRail() {
               navigate(n.path);
             }}
             aria-current={active ? "page" : undefined}
-            className={cx("flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold", active ? "bg-accent/15 text-accent" : "text-muted hover:bg-surface-2 hover:text-fg")}
+            className={cx("flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold", active ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}
           >
             <n.icon size={22} strokeWidth={active ? 2.2 : 1.8} />
             {n.label}
@@ -255,7 +256,7 @@ export function NavRail() {
 export function BottomNav() {
   const path = usePath();
   return (
-    <nav aria-label="Main" className="safe-b grid shrink-0 grid-cols-6 border-t border-line bg-surface md:hidden">
+    <nav aria-label="Main" className="safe-b grid shrink-0 grid-cols-6 border-t border-border bg-card md:hidden">
       {NAV.map((n) => {
         const active = n.path === "/" ? path === "/" : path.startsWith(n.path);
         return (
@@ -267,9 +268,11 @@ export function BottomNav() {
               navigate(n.path);
             }}
             aria-current={active ? "page" : undefined}
-            className={cx("flex h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold", active ? "text-accent" : "text-muted")}
+            className={cx("flex h-15 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold", active ? "text-primary" : "text-muted-foreground")}
           >
-            <n.icon size={21} strokeWidth={active ? 2.2 : 1.8} />
+            <span className={cx("grid h-7 w-12 place-items-center rounded-full transition-colors", active && "bg-primary/15")}>
+              <n.icon size={20} strokeWidth={active ? 2.2 : 1.8} />
+            </span>
             {n.label}
           </a>
         );
@@ -283,7 +286,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
     <div className="mb-4 flex flex-wrap items-end gap-3">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
+        {subtitle && <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
       {actions && <div className="ml-auto flex flex-wrap gap-2">{actions}</div>}
     </div>

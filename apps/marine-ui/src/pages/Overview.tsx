@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Activity, Anchor, BatteryMedium, Cpu, ExternalLink, Gauge, LayoutGrid, Monitor, Navigation, Network, Ship, Thermometer } from "lucide-react";
+import { Activity, Anchor, BatteryMedium, Cpu, ExternalLink, Gauge, Info, LayoutGrid, Monitor, Navigation, Network, ShieldCheck, Ship, Thermometer, TriangleAlert } from "lucide-react";
 import { VESSEL_MODE_LABEL, formatAge, formatDuration, type OverviewCard, type SystemHealth } from "@james/marine";
 import { useBootstrap } from "../lib/bootstrap";
 import { useMetric, usePoll, useStream } from "../lib/hooks";
@@ -10,7 +10,7 @@ import { api } from "../lib/api";
 import { usePrefs } from "../lib/prefs";
 import { BatteryCard, ClimateTile, MetricRow } from "../components/widgets/Cards";
 import { PageHeader } from "../components/Shell";
-import { Button, Card, cx, DemoBadge, Dot, EmptyState, KeyValue, Pill } from "../components/ui";
+import { Button, Card, DemoBadge, Dot, KeyValue, LoadingRows, Meter, Pill, StatusAlert } from "../components/common";
 
 export function OverviewPage() {
   const boot = useBootstrap();
@@ -60,7 +60,7 @@ function VesselCard() {
       <MetricRow id="navigation.position" label="Position" />
       <MetricRow id="navigation.speedOverGround" />
       <MetricRow id="navigation.courseOverGroundTrue" />
-      <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted">
+      <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
         <span>Last position {pos.ageSec !== null ? formatAge(pos.ageSec) : "never"}</span>
         {stream.feed === "demo" ? (
           <span className="text-demo">Simulated voyage</span>
@@ -77,20 +77,28 @@ function VesselCard() {
 function QuickActions() {
   const boot = useBootstrap();
   const anchorApp = boot.apps.find((a) => a.id === "anchor-alarm");
-  const a = (icon: ReactNode, label: string, onClick: () => void, disabled = false) => (
-    <Button size="lg" onClick={onClick} disabled={disabled} className="justify-start">
-      {icon}
-      {label}
+  const a = (icon: ReactNode, label: string, hint: string, onClick: () => void, disabled = false) => (
+    <Button
+      size="lg"
+      onClick={onClick}
+      disabled={disabled}
+      className="h-auto min-h-16 justify-start gap-3 whitespace-normal px-3 py-2.5 text-left last:odd:col-span-full"
+    >
+      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary [&_svg]:size-5">{icon}</span>
+      <span className="flex min-w-0 flex-col">
+        <span className="text-[15px] font-semibold leading-tight">{label}</span>
+        <span className="text-xs font-normal text-muted-foreground">{hint}</span>
+      </span>
     </Button>
   );
   return (
     <Card title="Quick actions" icon={<Activity size={16} />}>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {a(<Navigation size={18} />, "Open navigation", () => navigate("/helm"))}
-        {a(<Anchor size={18} />, "Open anchor alarm", () => anchorApp && openApp(anchorApp), !anchorApp)}
-        {a(<Gauge size={18} />, "View boat systems", () => navigate("/systems"))}
-        {a(<Monitor size={18} />, "Remote desktop", () => navigate("/apps/desktop"), !boot.capabilities.vnc)}
-        {a(<LayoutGrid size={18} />, "Applications", () => navigate("/apps"))}
+        {a(<Navigation />, "Navigation", "Chart and instruments", () => navigate("/helm"))}
+        {a(<Anchor />, "Anchor alarm", anchorApp ? "Open the alarm app" : "Not configured", () => anchorApp && openApp(anchorApp), !anchorApp)}
+        {a(<Gauge />, "Boat systems", "Energy, tanks, health", () => navigate("/systems"))}
+        {a(<Monitor />, "Remote desktop", boot.capabilities.vnc ? "Boat computer screen" : "Not configured", () => navigate("/apps/desktop"), !boot.capabilities.vnc)}
+        {a(<LayoutGrid />, "Applications", "Signal K, Home Assistant and more", () => navigate("/apps"))}
       </div>
       <p className="mt-3 text-[11px] text-faint">Navigation shortcuts only. James does not control equipment in this version.</p>
     </Card>
@@ -121,9 +129,13 @@ function AnchorCard() {
   const anchorApp = boot.apps.find((a) => a.id === "anchor-alarm");
   return (
     <Card title="Anchor" icon={<Anchor size={16} />} tone={s.tone === "crit" ? "crit" : s.tone === "warn" ? "warn" : undefined}>
-      <div className={cx("mb-2 rounded-xl px-3 py-2 text-sm font-medium", s.tone === "ok" ? "bg-ok/10 text-ok" : s.tone === "warn" ? "bg-warn/10 text-warn" : s.tone === "crit" ? "bg-crit/15 text-crit" : "bg-surface-2 text-muted")} data-testid="anchor-headline">
-        {s.headline}
-      </div>
+      <StatusAlert
+        className="mb-2"
+        tone={s.tone === "ok" || s.tone === "warn" || s.tone === "crit" ? s.tone : "neutral"}
+        icon={s.tone === "ok" ? <ShieldCheck /> : s.tone === "warn" || s.tone === "crit" ? <TriangleAlert /> : <Info />}
+        title={s.headline}
+        data-testid="anchor-headline"
+      />
       <MetricRow id="navigation.anchor.currentRadius" />
       <MetricRow id="navigation.anchor.maxRadius" />
       <div className="mt-3 flex gap-2">
@@ -176,7 +188,7 @@ export function SystemCard({ health }: { health: SystemHealth | null }) {
   if (!health) {
     return (
       <Card title="System health" icon={<Cpu size={16} />}>
-        <EmptyState title="Loading…" />
+        <LoadingRows rows={5} />
       </Card>
     );
   }
@@ -187,11 +199,9 @@ export function SystemCard({ health }: { health: SystemHealth | null }) {
       <dl>
         <KeyValue label="CPU temperature">{temp !== null ? <span className={temp > 75 ? "text-warn" : ""}>{temp.toFixed(1)} °C</span> : "not available"}</KeyValue>
         <KeyValue label="CPU load">{health.cpu.usagePct !== null ? `${health.cpu.usagePct.toFixed(0)} %` : `${health.cpu.load1.toFixed(2)} (1 min)`}</KeyValue>
-        <KeyValue label="Memory">{`${health.memory.usedPct.toFixed(0)} % of ${(health.memory.totalBytes / 1024 ** 3).toFixed(1)} GB`}</KeyValue>
+        <Meter label="Memory" pct={health.memory.usedPct} warnAbove={90} value={`${health.memory.usedPct.toFixed(0)} % of ${(health.memory.totalBytes / 1024 ** 3).toFixed(1)} GB`} />
         {health.storage.map((s) => (
-          <KeyValue key={s.mount} label={s.label}>
-            <span className={s.usedPct > 90 ? "text-warn" : ""}>{`${s.usedPct.toFixed(0)} % used · ${(s.freeBytes / 1024 ** 3).toFixed(1)} GB free`}</span>
-          </KeyValue>
+          <Meter key={s.mount} label={s.label} pct={s.usedPct} warnAbove={90} value={`${s.usedPct.toFixed(0)} % used · ${(s.freeBytes / 1024 ** 3).toFixed(1)} GB free`} />
         ))}
         <KeyValue label="Uptime">{formatDuration(health.host.uptimeSec)}</KeyValue>
         {health.power.source && (
