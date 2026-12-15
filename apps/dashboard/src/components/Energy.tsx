@@ -1,34 +1,33 @@
 import { formatMeasurement, type Estimate, type HistoryResponse, type Measurement, type StateSnapshot } from "@james/shared";
+import { Alert, AlertDescription, AlertTitle } from "@james/ui/alert";
+import { Table, TableBody, TableCell, TableHead, TableRow } from "@james/ui/table";
 import { LineChart } from "./LineChart";
-import { Icon, QualityBadge } from "./ui";
+import { TileFrame } from "./Overview";
+import { CardHeading, Icon, Panel, QualityBadge, SectionTitle } from "./ui";
 
 export function EstimateCard({ title, estimate, format }: { title: string; estimate: Estimate; format: (v: number) => string }) {
   return (
-    <div className="j-card">
-      <h3>{title}</h3>
+    <Panel>
+      <CardHeading>{title}</CardHeading>
       {estimate.available && estimate.value !== null ? (
         <>
-          <div className="j-estimate-value">{format(estimate.value)}</div>
-          {estimate.reason && <p className="j-small j-muted">{estimate.reason}</p>}
-          <p className="j-small j-muted" style={{ margin: "6px 0 0" }}>
-            Estimate calculated by James. Assumptions:
-          </p>
-          <ul className="j-assumptions">
+          <div className="text-[1.6rem] leading-tight font-bold tabular-nums">{format(estimate.value)}</div>
+          {estimate.reason && <p className="m-0 mt-1 text-sm text-muted-foreground">{estimate.reason}</p>}
+          <p className="m-0 mt-1.5 text-sm text-muted-foreground">Estimate calculated by James. Assumptions:</p>
+          <ul className="m-0 mt-1 list-disc pl-5 text-sm text-muted-foreground">
             {estimate.assumptions.map((a) => (
               <li key={a}>{a}</li>
             ))}
           </ul>
         </>
       ) : (
-        <div className="j-unavailable">
+        <Alert variant="neutral" role="note" className="mt-1">
           <Icon name="info" size={18} />
-          <div>
-            <strong>Estimate unavailable</strong>
-            <div>{estimate.reason}</div>
-          </div>
-        </div>
+          <AlertTitle>Estimate unavailable</AlertTitle>
+          <AlertDescription className="text-muted-foreground">{estimate.reason}</AlertDescription>
+        </Alert>
       )}
-    </div>
+    </Panel>
   );
 }
 
@@ -65,8 +64,8 @@ export function PowerFlow({ snapshot }: { snapshot: StateSnapshot }) {
     bat.value === null ? "—" : bat.value > 5 ? `Charging · ${bat.value} W in` : bat.value < -5 ? `Supplying ${Math.abs(bat.value)} W` : "Idle";
   const summary = `Power in: ${shore.value === true ? `${formatMeasurement(charger)} from the shore charger` : "no shore power"}, ${formatMeasurement(solar)} from solar. Consumption ${formatMeasurement(loads)}. Battery: ${batteryText}.`;
   return (
-    <div className="j-card">
-      <h3>Power flow now</h3>
+    <Panel>
+      <CardHeading>Power flow now</CardHeading>
       <p className="j-sr-only">{summary}</p>
       <div className="j-flow" aria-hidden="true">
         <div className="j-flow-col">
@@ -89,7 +88,7 @@ export function PowerFlow({ snapshot }: { snapshot: StateSnapshot }) {
           <FlowNode name="Consumption" m={loads} active={num(loads) > 5} />
         </div>
       </div>
-    </div>
+    </Panel>
   );
 }
 
@@ -119,39 +118,43 @@ export function Energy({ snapshot, history }: { snapshot: StateSnapshot; history
     <div>
       <h1>Energy</h1>
       <PowerFlow snapshot={snapshot} />
-      <div className="j-grid-2" style={{ marginTop: 12 }}>
-        <div className="j-card">
-          <h3>House battery · {snapshot.profile.battery.capacityAh} Ah {snapshot.profile.battery.chemistry}</h3>
-          <table className="j-readings">
-            <tbody>
+      <div className="mt-3 grid grid-cols-1 gap-3 min-[760px]:grid-cols-2">
+        <Panel>
+          <CardHeading>
+            House battery · {snapshot.profile.battery.capacityAh} Ah {snapshot.profile.battery.chemistry}
+          </CardHeading>
+          <Table>
+            <TableBody>
               {rows.map(([label, m]) => (
-                <tr key={m.id}>
-                  <th scope="row">{label}</th>
-                  <td>{m.quality === "ok" || m.quality === "stale" ? formatMeasurement(m) : "—"}</td>
-                  <td>
+                <TableRow key={m.id}>
+                  <TableHead scope="row" className="h-auto py-2 pl-0 font-normal text-muted-foreground">
+                    {label}
+                  </TableHead>
+                  <TableCell className="py-2 font-semibold tabular-nums">{m.quality === "ok" || m.quality === "stale" ? formatMeasurement(m) : "—"}</TableCell>
+                  <TableCell className="py-2 pr-0 text-right">
                     <QualityBadge quality={m.quality} compact />
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
+        </Panel>
         <EstimateCard
           title={`Time until ${Math.round(snapshot.profile.battery.reserveSoc * 100)}% reserve`}
           estimate={snapshot.derived.batteryTimeToReserve}
           format={(v) => (v >= 48 ? `About ${Math.round(v / 24)} days` : `About ${v} hours`)}
         />
       </div>
-      <h2 className="j-section-title">Last hour</h2>
-      <div className="j-grid-2">
-        <div className="j-card">
-          <h3>Battery charge (%)</h3>
+      <SectionTitle>Last hour</SectionTitle>
+      <div className="grid grid-cols-1 gap-3 min-[760px]:grid-cols-2">
+        <Panel>
+          <CardHeading>Battery charge (%)</CardHeading>
           <LineChart title="Battery charge" points={soc} format={(v) => `${Math.round(v)}%`} />
-        </div>
-        <div className="j-card">
-          <h3>Battery power (W, positive = charging)</h3>
+        </Panel>
+        <Panel>
+          <CardHeading>Battery power (W, positive = charging)</CardHeading>
           <LineChart title="Battery power" points={power} format={(v) => `${Math.round(v)} W`} includeZero />
-        </div>
+        </Panel>
       </div>
     </div>
   );
@@ -166,32 +169,28 @@ export function Water({ snapshot, history }: { snapshot: StateSnapshot; history:
   return (
     <div>
       <h1>Water</h1>
-      <div className="j-grid-2">
-        <div className="j-card j-tile">
-          <span className="j-tile-label">
-            <Icon name="drop" size={15} />
-            Fresh water · {cap} L tank
-          </span>
-          <span className="j-tile-value">{d.freshWaterLitres.value !== null ? `${d.freshWaterLitres.value} L` : "—"}</span>
-          <span className="j-tile-sub">
+      <div className="grid grid-cols-1 gap-3 min-[760px]:grid-cols-2">
+        <TileFrame label={`Fresh water · ${cap} L tank`} icon="drop" value={d.freshWaterLitres.value !== null ? `${d.freshWaterLitres.value} L` : "—"}>
+          <span className="text-[0.85rem] text-muted-foreground">
             {formatMeasurement(fresh)} <QualityBadge quality={fresh.quality} compact />
           </span>
-        </div>
-        <div className="j-card j-tile">
-          <span className="j-tile-label">Holding tank · {snapshot.profile.water.wasteCapacityL} L</span>
-          <span className="j-tile-value">{waste.quality === "ok" || waste.quality === "stale" ? formatMeasurement(waste) : "—"}</span>
-          <span className="j-tile-sub">
+        </TileFrame>
+        <TileFrame
+          label={`Holding tank · ${snapshot.profile.water.wasteCapacityL} L`}
+          value={waste.quality === "ok" || waste.quality === "stale" ? formatMeasurement(waste) : "—"}
+        >
+          <span className="text-[0.85rem] text-muted-foreground">
             <QualityBadge quality={waste.quality} compact />
           </span>
-        </div>
+        </TileFrame>
         <EstimateCard title="Fresh water used in the last hour" estimate={d.waterUsedLastHour} format={(v) => `${v} L`} />
         <EstimateCard title="Fresh water remaining at current use" estimate={d.freshWaterDaysRemaining} format={(v) => `About ${v} days`} />
       </div>
-      <h2 className="j-section-title">Last hour</h2>
-      <div className="j-card">
-        <h3>Fresh water in tank (L)</h3>
+      <SectionTitle>Last hour</SectionTitle>
+      <Panel>
+        <CardHeading>Fresh water in tank (L)</CardHeading>
         <LineChart title="Fresh water in tank" points={litres} format={(v) => `${Math.round(v)} L`} />
-      </div>
+      </Panel>
     </div>
   );
 }

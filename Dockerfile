@@ -22,6 +22,7 @@ COPY apps/core/package.json apps/core/
 COPY apps/dashboard/package.json apps/dashboard/
 COPY apps/site/package.json apps/site/
 COPY packages/shared/package.json packages/shared/
+COPY packages/ui/package.json packages/ui/
 # Optional extra CA for build environments behind a TLS-inspecting proxy:
 #   docker build --secret id=extra_ca,src=/path/to/ca.pem ...
 RUN --mount=type=secret,id=extra_ca,required=false \

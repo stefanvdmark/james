@@ -1,0 +1,4 @@
+/* Dashboard entry stylesheet: James design system (shadcn/ui) + the dashboard's own layout CSS. */
+@import "@james/ui/theme.css";
+@import "@james/ui/legacy-base.css";
+@import "./styles.css" layer(legacy);

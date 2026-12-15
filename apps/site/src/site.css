@@ -123,51 +123,6 @@ h3 {
 }
 
 /* buttons */
-.s-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font: inherit;
-  font-weight: 650;
-  font-size: 0.98rem;
-  border-radius: 12px;
-  padding: 10px 18px;
-  min-height: 44px;
-  text-decoration: none;
-  border: 1px solid transparent;
-  cursor: pointer;
-  line-height: 1.2;
-}
-.s-btn:disabled {
-  opacity: 0.6;
-  cursor: progress;
-}
-.s-btn-lg {
-  padding: 13px 22px;
-  font-size: 1.05rem;
-}
-.s-btn-primary {
-  background: var(--s-teal);
-  color: #fff !important;
-}
-.s-btn-primary:hover:not(:disabled) {
-  background: var(--s-teal-dark);
-}
-.s-btn-secondary {
-  background: transparent;
-  border-color: rgba(255, 255, 255, 0.5);
-  color: #fff !important;
-}
-.s-btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-.s-nav .s-btn-ghost-light {
-  border-color: rgba(255, 255, 255, 0.45);
-  color: #fff;
-  padding: 6px 14px;
-  min-height: 38px;
-}
 
 /* hero */
 .s-hero {
@@ -289,13 +244,6 @@ h3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-.s-card {
-  background: var(--s-card);
-  border: 1px solid var(--s-border);
-  border-radius: 16px;
-  padding: 20px;
-  min-width: 0;
-}
 .s-card p {
   margin: 0;
   color: var(--s-muted);
@@ -331,16 +279,6 @@ h3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.s-three {
-  display: grid;
-  gap: 16px;
-  grid-template-columns: minmax(0, 1fr);
-}
-@media (min-width: 900px) {
-  .s-three {
-    grid-template-columns: 1.3fr 1fr 1fr;
-  }
-}
 .s-list {
   margin: 0;
   padding-left: 20px;
@@ -368,78 +306,8 @@ h3 {
   border-bottom: 2.5px solid #2e7d4f;
   transform: rotate(-45deg);
 }
-.s-tag {
-  display: inline-block;
-  font-size: 0.82rem;
-  font-weight: 700;
-  border-radius: 999px;
-  padding: 3px 12px;
-}
-.s-tag-now {
-  background: #e6f3ea;
-  color: #1f5f39;
-}
-.s-tag-test {
-  background: #eaf0f8;
-  color: #284b72;
-}
-.s-tag-planned {
-  background: #eef0f2;
-  color: var(--s-muted);
-}
 
 /* form */
-.s-form {
-  display: grid;
-  gap: 14px;
-}
-.s-field {
-  display: grid;
-  gap: 4px;
-}
-.s-field label {
-  font-weight: 600;
-  font-size: 0.95rem;
-}
-.s-field input,
-.s-field textarea {
-  font: inherit;
-  font-size: 1rem;
-  border: 1px solid #cfc6b6;
-  border-radius: 10px;
-  padding: 10px 12px;
-  min-height: 46px;
-  width: 100%;
-  background: #fff;
-  color: var(--s-ink);
-}
-.s-field input[aria-invalid="true"],
-.s-check input[aria-invalid="true"] {
-  border-color: #b42318;
-  outline: 2px solid #f0b4ad;
-}
-.s-check {
-  display: grid;
-  grid-template-columns: 24px 1fr;
-  gap: 8px;
-  align-items: start;
-  font-size: 0.95rem;
-}
-.s-check input {
-  width: 20px;
-  height: 20px;
-  margin: 3px 0 0;
-  accent-color: var(--s-teal);
-}
-.s-optional summary {
-  cursor: pointer;
-  color: var(--s-teal);
-  font-weight: 600;
-  margin-bottom: 8px;
-}
-.s-optional .s-field {
-  margin-top: 10px;
-}
 .s-hp {
   position: absolute;
   left: -10000px;
@@ -447,46 +315,13 @@ h3 {
   height: 1px;
   overflow: hidden;
 }
-.s-error {
-  color: #b42318;
-  background: #fde8e6;
-  border-radius: 8px;
-  padding: 8px 12px;
-  margin: 0;
-}
 .s-fine {
   font-size: 0.85rem;
   color: var(--s-muted);
   margin: 0;
 }
-.s-success {
-  background: #e6f3ea;
-  border-radius: 12px;
-  padding: 16px;
-}
-.s-success h3 {
-  color: #1f5f39;
-}
-.s-success p {
-  margin: 0;
-}
 
 /* faq */
-.s-faq {
-  background: var(--s-card);
-  border: 1px solid var(--s-border);
-  border-radius: 12px;
-  padding: 12px 16px;
-  margin-bottom: 10px;
-}
-.s-faq summary {
-  cursor: pointer;
-  font-weight: 650;
-}
-.s-faq p {
-  margin: 8px 0 0;
-  color: var(--s-muted);
-}
 
 /* prose (privacy) */
 .s-prose h1 {
@@ -539,14 +374,6 @@ h3 {
 }
 .s-footer nav {
   flex-wrap: wrap;
-}
-.s-btn-outline {
-  background: transparent;
-  border-color: var(--s-teal);
-  color: var(--s-teal) !important;
-}
-.s-btn-outline:hover {
-  background: #e3f1ef;
 }
 .s-muted {
   color: var(--s-muted);
@@ -675,25 +502,6 @@ h3 {
 }
 
 /* Roadmap status tags (same vocabulary everywhere) */
-.s-tag-available_in_demo {
-  background: #e6f3ea;
-  color: #1f5f39;
-}
-.s-tag-in_development {
-  background: #eaf0f8;
-  color: #284b72;
-}
-.s-tag-next {
-  background: #fbf1d9;
-  color: #6b4a07;
-}
-.s-tag-exploring {
-  background: #eef0f2;
-  color: var(--s-muted);
-}
-.s-tag {
-  white-space: nowrap;
-}
 
 /* ------------------------------------------------------------------ */
 /* Homepage: story + roadmap teasers                                   */
@@ -786,22 +594,6 @@ h3 {
   flex-wrap: wrap;
   gap: 6px;
   margin: 0 0 8px;
-}
-.s-cat {
-  font-size: 0.78rem;
-  font-weight: 650;
-  border-radius: 999px;
-  padding: 2px 10px;
-  background: #dcefec;
-  color: var(--s-teal-dark);
-  text-decoration: none;
-}
-a.s-cat:hover {
-  text-decoration: underline;
-}
-.s-page-head .s-cat {
-  background: rgba(79, 209, 197, 0.16);
-  color: #c9f1ec;
 }
 .s-article-card h2,
 .s-article-card h3 {
@@ -932,10 +724,6 @@ a.s-cat:hover {
 }
 .s-roadmap-group > h2 {
   margin: 0 0 4px;
-}
-.s-roadmap-group > h2 .s-tag {
-  font-size: 1rem;
-  padding: 4px 14px;
 }
 .s-roadmap-group > .s-fine {
   margin: 0 0 14px;

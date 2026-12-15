@@ -2,11 +2,11 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { LatestArticlesResponse, PublicRoadmap, StateSnapshot } from "@james/shared";
 import { ProductPreview } from "@james/dashboard/preview";
-import "@james/dashboard/styles.css";
-import "./site.css";
+import "./app.css";
 import { faq, hero, localFirst, pillars, status, storyTeaser, type PillarIcon } from "./content";
 import { Waitlist } from "./Waitlist";
-import { Footer, SiteHeader, formatDate } from "./chrome";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@james/ui/accordion";
+import { Footer, SiteCard, SiteHeader, cta, formatDate } from "./chrome";
 import { ArticleGrid, RoadmapPreview, StatusTag } from "./pages/content";
 
 function PillarIconSvg({ name }: { name: PillarIcon }) {
@@ -81,7 +81,7 @@ function Preview() {
 function RoadmapTeaser() {
   const { data, failed } = useJson<PublicRoadmap>("/api/v1/content/roadmap");
   return (
-    <div className="s-card s-teaser">
+    <SiteCard className="s-teaser">
       <p className="s-kicker s-kicker-light">Roadmap</p>
       <h2 id="roadmap-title">What's ready, and what comes next</h2>
       {data ? (
@@ -101,7 +101,7 @@ function RoadmapTeaser() {
           See the full roadmap
         </a>
       </p>
-    </div>
+    </SiteCard>
   );
 }
 
@@ -149,10 +149,10 @@ function Landing() {
               <p className="s-lead">{hero.lead}</p>
               <p className="s-audience">{hero.audience}</p>
               <div className="s-ctas">
-                <a className="s-btn s-btn-primary s-btn-lg" href="/demo/">
+                <a className={cta("primary", "lg")} href="/demo/">
                   Explore the demo
                 </a>
-                <a className="s-btn s-btn-secondary s-btn-lg" href="#waitlist">
+                <a className={cta("on-dark", "lg")} href="#waitlist">
                   Join the waiting list
                 </a>
               </div>
@@ -174,7 +174,7 @@ function Landing() {
             <ol className="s-pillars">
               {pillars.map((p) => (
                 <li key={p.id} className="s-pillar" id={`pillar-${p.id}`}>
-                  <div className="s-card-icon">
+                  <div className="s-card-icon size-11 rounded-xl bg-teal-soft text-primary">
                     <PillarIconSvg name={p.icon} />
                   </div>
                   <div className="s-pillar-text">
@@ -202,29 +202,29 @@ function Landing() {
               <p>{localFirst.body}</p>
             </div>
             <div className="s-split">
-              <div className="s-card">
+              <SiteCard>
                 <h3>Works without internet</h3>
                 <ul className="s-list s-list-ok">
                   {localFirst.offline.map((x) => (
                     <li key={x}>{x}</li>
                   ))}
                 </ul>
-              </div>
-              <div className="s-card">
+              </SiteCard>
+              <SiteCard>
                 <h3>Needs an internet connection</h3>
                 <ul className="s-list">
                   {localFirst.online.map((x) => (
                     <li key={x}>{x}</li>
                   ))}
                 </ul>
-              </div>
+              </SiteCard>
             </div>
           </div>
         </section>
 
         <section className="s-section" aria-labelledby="story-title">
           <div className="s-wrap s-teasers">
-            <div className="s-card s-teaser s-teaser-story">
+            <SiteCard className="s-teaser s-teaser-story">
               <p className="s-kicker s-kicker-light">Our story</p>
               <h2 id="story-title">{storyTeaser.title}</h2>
               <blockquote>
@@ -236,7 +236,7 @@ function Landing() {
                   Read the story
                 </a>
               </p>
-            </div>
+            </SiteCard>
             <section aria-labelledby="roadmap-title" className="s-teaser-wrap">
               <RoadmapTeaser />
             </section>
@@ -262,21 +262,25 @@ function Landing() {
                 testing.
               </p>
             </div>
-            <div className="s-card">
+            <SiteCard className="p-6">
               <Waitlist />
-            </div>
+            </SiteCard>
           </div>
         </section>
 
         <section className="s-section s-section-alt" id="faq" aria-labelledby="faq-title">
           <div className="s-wrap s-narrow">
             <h2 id="faq-title">Questions</h2>
-            {faq.map((f) => (
-              <details key={f.q} className="s-faq">
-                <summary>{f.q}</summary>
-                <p>{f.a}</p>
-              </details>
-            ))}
+            <Accordion type="multiple" className="overflow-hidden rounded-xl border bg-card shadow-xs">
+              {faq.map((f) => (
+                <AccordionItem key={f.q} value={f.q} className="px-4">
+                  <AccordionTrigger className="py-3.5 text-base font-semibold hover:no-underline [&[data-state=open]]:text-primary">{f.q}</AccordionTrigger>
+                  <AccordionContent className="text-[0.95rem] text-muted-foreground">
+                    <p className="m-0">{f.a}</p>
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
           </div>
         </section>
       </main>

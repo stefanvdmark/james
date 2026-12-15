@@ -7,6 +7,19 @@ import {
   isValidEmail,
   type PublicConfig,
 } from "@james/shared";
+import { Alert, AlertDescription } from "@james/ui/alert";
+import { Button } from "@james/ui/button";
+import { Checkbox } from "@james/ui/checkbox";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@james/ui/collapsible";
+import { Input } from "@james/ui/input";
+import { Label } from "@james/ui/label";
+import { Textarea } from "@james/ui/textarea";
+
+const field = "grid gap-1.5";
+const fieldLabel = "text-[0.95rem] font-semibold";
+const control = "h-[46px] rounded-[10px] bg-card px-3 text-base md:text-base";
+const checkRow = "grid grid-cols-[24px_1fr] items-start gap-2 text-[0.95rem]";
+const checkBox = "mt-[3px] size-5 rounded-[5px] border-faint bg-card";
 
 type State = { kind: "idle" } | { kind: "submitting" } | { kind: "success" } | { kind: "error"; message: string; field: string | null };
 
@@ -28,7 +41,7 @@ export function Waitlist() {
   const [equipment, setEquipment] = useState("");
   const [website, setWebsite] = useState(""); // honeypot
   const emailRef = useRef<HTMLInputElement>(null);
-  const consentRef = useRef<HTMLInputElement>(null);
+  const consentRef = useRef<HTMLButtonElement>(null);
   const successRef = useRef<HTMLDivElement>(null);
   // Whether new signups receive a confirmation e-mail (server setting), for truthful copy.
   const [confirmationEmail, setConfirmationEmail] = useState<boolean | null>(null);
@@ -88,8 +101,8 @@ export function Waitlist() {
 
   if (state.kind === "success") {
     return (
-      <div className="s-success" ref={successRef} tabIndex={-1} role="status">
-        <h3>{confirmationEmail ? "Please check your inbox" : "You're on the waiting list"}</h3>
+      <div className="s-success rounded-xl bg-ok-bg p-4 outline-none [&_p]:m-0" ref={successRef} tabIndex={-1} role="status">
+        <h3 className="mt-0 text-[#1f5f39]">{confirmationEmail ? "Please check your inbox" : "You're on the waiting list"}</h3>
         {confirmationEmail ? (
           <p>
             Thank you — your signup is saved. If this address is new to our list, you'll receive an email from our email service asking you to
@@ -109,10 +122,12 @@ export function Waitlist() {
 
   const err = state.kind === "error" ? state : null;
   return (
-    <form className="s-form" onSubmit={submit} noValidate aria-describedby="s-form-privacy">
-      <div className="s-field">
-        <label htmlFor="s-email">Email address</label>
-        <input
+    <form className="grid gap-3.5" onSubmit={submit} noValidate aria-describedby="s-form-privacy">
+      <div className={field}>
+        <Label htmlFor="s-email" className={fieldLabel}>
+          Email address
+        </Label>
+        <Input
           id="s-email"
           ref={emailRef}
           type="email"
@@ -125,59 +140,85 @@ export function Waitlist() {
           onChange={(e) => setEmail(e.target.value)}
           aria-invalid={err?.field === "email" || undefined}
           aria-describedby={err?.field === "email" ? "s-form-error" : undefined}
+          className={control}
         />
       </div>
-      <div className="s-check">
-        <input
+      <div className={checkRow}>
+        <Checkbox
           id="s-consent"
           ref={consentRef}
-          type="checkbox"
           checked={consent}
-          onChange={(e) => setConsent(e.target.checked)}
+          onCheckedChange={(v) => setConsent(v === true)}
           aria-invalid={err?.field === "consentUpdates" || undefined}
           required
+          className={checkBox}
         />
-        <label htmlFor="s-consent">{WAITLIST_CONSENT_TEXT}</label>
+        <Label htmlFor="s-consent" className="block text-[0.95rem] leading-normal font-normal">
+          {WAITLIST_CONSENT_TEXT}
+        </Label>
       </div>
-      <div className="s-check">
-        <input id="s-pilot" type="checkbox" checked={pilot} onChange={(e) => setPilot(e.target.checked)} />
-        <label htmlFor="s-pilot">{WAITLIST_PILOT_TEXT}</label>
+      <div className={checkRow}>
+        <Checkbox id="s-pilot" checked={pilot} onCheckedChange={(v) => setPilot(v === true)} className={checkBox} />
+        <Label htmlFor="s-pilot" className="block text-[0.95rem] leading-normal font-normal">
+          {WAITLIST_PILOT_TEXT}
+        </Label>
       </div>
-      <details className="s-optional">
-        <summary>Tell us about your boat (optional)</summary>
-        <div className="s-field">
-          <label htmlFor="s-name">First name</label>
-          <input id="s-name" autoComplete="given-name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
-        </div>
-        <div className="s-field">
-          <label htmlFor="s-boat">Boat type</label>
-          <input id="s-boat" maxLength={80} placeholder="e.g. 38 ft sailing yacht" value={boatType} onChange={(e) => setBoatType(e.target.value)} />
-        </div>
-        <div className="s-field">
-          <label htmlFor="s-equipment">Current onboard equipment</label>
-          <textarea
-            id="s-equipment"
-            maxLength={300}
-            rows={3}
-            placeholder="e.g. Signal K on a Raspberry Pi, Home Assistant, Victron charger"
-            value={equipment}
-            onChange={(e) => setEquipment(e.target.value)}
-          />
-        </div>
-      </details>
+      <Collapsible className="group/opt">
+        <CollapsibleTrigger className="inline-flex cursor-pointer items-center gap-1.5 rounded-md text-[0.95rem] font-semibold text-primary hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true" className="transition-transform group-data-[state=open]/opt:rotate-90">
+            <path d="m9 6 6 6-6 6" />
+          </svg>
+          Tell us about your boat (optional)
+        </CollapsibleTrigger>
+        <CollapsibleContent className="grid gap-3 pt-3">
+          <div className={field}>
+            <Label htmlFor="s-name" className={fieldLabel}>
+              First name
+            </Label>
+            <Input id="s-name" autoComplete="given-name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className={control} />
+          </div>
+          <div className={field}>
+            <Label htmlFor="s-boat" className={fieldLabel}>
+              Boat type
+            </Label>
+            <Input
+              id="s-boat"
+              maxLength={80}
+              placeholder="e.g. 38 ft sailing yacht"
+              value={boatType}
+              onChange={(e) => setBoatType(e.target.value)}
+              className={control}
+            />
+          </div>
+          <div className={field}>
+            <Label htmlFor="s-equipment" className={fieldLabel}>
+              Current onboard equipment
+            </Label>
+            <Textarea
+              id="s-equipment"
+              maxLength={300}
+              rows={3}
+              placeholder="e.g. Signal K on a Raspberry Pi, Home Assistant, Victron charger"
+              value={equipment}
+              onChange={(e) => setEquipment(e.target.value)}
+              className="min-h-[92px] rounded-[10px] bg-card px-3 py-2.5 text-base md:text-base"
+            />
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
       {/* Honeypot: hidden from people and assistive technology. */}
       <div className="s-hp" aria-hidden="true">
         <label htmlFor="s-website">Website</label>
         <input id="s-website" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
       </div>
       {err && (
-        <p className="s-error" id="s-form-error" role="alert">
-          {err.message}
-        </p>
+        <Alert variant="danger" id="s-form-error" role="alert" className="py-2.5">
+          <AlertDescription className="text-[0.95rem] text-destructive">{err.message}</AlertDescription>
+        </Alert>
       )}
-      <button type="submit" className="s-btn s-btn-primary" disabled={state.kind === "submitting"}>
+      <Button type="submit" className="h-11 rounded-xl" disabled={state.kind === "submitting"}>
         {state.kind === "submitting" ? "Joining…" : "Join the waiting list"}
-      </button>
+      </Button>
       <p className="s-fine" id="s-form-privacy">
         {WAITLIST_PRIVACY_SHORT} Read the <a href="/privacy/">privacy notice</a>.
       </p>

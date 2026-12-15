@@ -5,7 +5,9 @@
  */
 import type { ReactNode } from "react";
 import { ROADMAP_STATUSES, ROADMAP_STATUS_LABELS, type ArticleSummary, type Article, type PublicRoadmap, type RoadmapStatus } from "@james/shared";
-import { Footer, SiteHeader, formatDate, type NavKey } from "../chrome";
+import { Badge, badgeVariants } from "@james/ui/badge";
+import { cn } from "@james/ui/utils";
+import { Footer, SiteCard, SiteHeader, cardClass, cta, formatDate, type NavKey } from "../chrome";
 
 export function PageShell({ current, children }: { current: NavKey; children: ReactNode }) {
   return (
@@ -34,14 +36,14 @@ function ArticleMeta({ a }: { a: ArticleSummary }) {
 export function ArticleCard({ a, level = 3 }: { a: ArticleSummary; level?: 2 | 3 }) {
   const H = level === 2 ? "h2" : "h3";
   return (
-    <article className="s-card s-article-card">
+    <article className={cardClass("s-article-card overflow-hidden")}>
       {a.coverImage ? <img className="s-article-card-img" src={a.coverImage.url} alt={a.coverImage.alt} loading="lazy" decoding="async" /> : null}
       {a.categories.length > 0 ? (
         <p className="s-cats">
           {a.categories.map((c) => (
-            <span key={c.slug} className="s-cat">
+            <Badge key={c.slug} variant="teal" className="text-[0.78rem]">
               {c.name}
-            </span>
+            </Badge>
           ))}
         </p>
       ) : null}
@@ -72,7 +74,7 @@ const UPCOMING_TOPICS = [
 
 export function JournalEmpty() {
   return (
-    <div className="s-card s-empty">
+    <SiteCard className="s-empty">
       <h2>The first articles are being written</h2>
       <p>The journal will follow the development of James — what we build, what we test on board and what we learn. Topics we're working on:</p>
       <ul className="s-list">
@@ -83,7 +85,7 @@ export function JournalEmpty() {
       <p>
         Meanwhile, you can <a href="/demo/">explore the demo</a> or <a href="/our-story">read why James exists</a>.
       </p>
-    </div>
+    </SiteCard>
   );
 }
 
@@ -123,12 +125,12 @@ export function JournalIndexPage({ articles, page, pages, category }: JournalInd
         <div className="s-wrap">
           {articles.length === 0 ? (
             category ? (
-              <div className="s-card s-empty">
+              <SiteCard className="s-empty">
                 <h2>No articles in this category yet</h2>
                 <p>
                   <a href="/blog">Show all articles</a>
                 </p>
-              </div>
+              </SiteCard>
             ) : (
               <JournalEmpty />
             )
@@ -165,7 +167,11 @@ export function ArticlePage({ article, related }: { article: Article; related: A
             {article.categories.length > 0 ? (
               <p className="s-cats">
                 {article.categories.map((c) => (
-                  <a key={c.slug} className="s-cat" href={`/blog?category=${encodeURIComponent(c.slug)}`}>
+                  <a
+                    key={c.slug}
+                    className={cn(badgeVariants(), "bg-teal-glow/15 text-[0.78rem] text-[#c9f1ec] hover:underline [a&]:hover:bg-teal-glow/25")}
+                    href={`/blog?category=${encodeURIComponent(c.slug)}`}
+                  >
                     {c.name}
                   </a>
                 ))}
@@ -215,14 +221,24 @@ export const ROADMAP_STATUS_HELP: Record<RoadmapStatus, string> = {
 
 type RoadmapItemView = PublicRoadmap["items"][number];
 
-export function StatusTag({ status, label }: { status: RoadmapStatus; label?: string }) {
-  return <span className={`s-tag s-tag-${status}`}>{label ?? ROADMAP_STATUS_LABELS[status]}</span>;
+/** Same vocabulary and colours everywhere a roadmap status appears. */
+const STATUS_TONE: Record<RoadmapStatus, string> = {
+  available_in_demo: "bg-ok-bg text-[#1f5f39]",
+  in_development: "bg-[#eaf0f8] text-[#284b72]",
+  next: "bg-[#fbf1d9] text-[#6b4a07]",
+  exploring: "bg-neutral-bg text-muted-foreground",
+};
+
+export function StatusTag({ status, label, large = false }: { status: RoadmapStatus; label?: string; large?: boolean }) {
+  return (
+    <Badge className={cn("px-3 py-[3px] text-[0.82rem] font-bold", large && "px-3.5 py-1 text-base", STATUS_TONE[status])}>{label ?? ROADMAP_STATUS_LABELS[status]}</Badge>
+  );
 }
 
 function RoadmapCard({ item, headingLevel }: { item: RoadmapItemView; headingLevel: 3 | 4 }) {
   const H = headingLevel === 3 ? "h3" : "h4";
   return (
-    <li className="s-card s-roadmap-item" id={`item-${item.id}`}>
+    <li className={cardClass("s-roadmap-item")} id={`item-${item.id}`}>
       <H>{item.title}</H>
       <p className="s-roadmap-benefit">{item.benefit}</p>
       <p className="s-roadmap-scope">
@@ -247,7 +263,7 @@ export function RoadmapGroups({ roadmap }: { roadmap: PublicRoadmap }) {
         return (
           <section key={status} className="s-roadmap-group" aria-labelledby={`status-${status}`}>
             <h2 id={`status-${status}`}>
-              <StatusTag status={status} />
+              <StatusTag status={status} large />
             </h2>
             <p className="s-fine">{ROADMAP_STATUS_HELP[status]}</p>
             <ul className="s-roadmap-list">
@@ -292,7 +308,7 @@ export function RoadmapPage({ roadmap, contactEmail }: { roadmap: PublicRoadmap;
       <div className="s-section s-section-tight">
         <div className="s-wrap">
           <RoadmapGroups roadmap={roadmap} />
-          <div className="s-card s-roadmap-feedback">
+          <SiteCard className="s-roadmap-feedback">
             <h2>Tell us what matters on your boat</h2>
             <p>
               The order changes with what we learn from testing and from boat owners. Join the waiting list and use the optional field to tell
@@ -305,11 +321,11 @@ export function RoadmapPage({ roadmap, contactEmail }: { roadmap: PublicRoadmap;
               .
             </p>
             <p>
-              <a className="s-btn s-btn-primary" href="/#waitlist">
+              <a className={cta("primary")} href="/#waitlist">
                 Join the waiting list
               </a>
             </p>
-          </div>
+          </SiteCard>
         </div>
       </div>
     </PageShell>
@@ -356,10 +372,10 @@ export function ClosingCta() {
         <h2 id="cta-title">See what James does today</h2>
         <p>The demo runs on simulated data for a fictional boat. No registration needed.</p>
         <div className="s-ctas">
-          <a className="s-btn s-btn-primary s-btn-lg" href="/demo/">
+          <a className={cta("primary", "lg")} href="/demo/">
             Explore the demo
           </a>
-          <a className="s-btn s-btn-outline s-btn-lg" href="/#waitlist">
+          <a className={cta("outline", "lg")} href="/#waitlist">
             Join the waiting list
           </a>
         </div>
