@@ -3,7 +3,7 @@
  * these for consistent marine-specific behaviour (touch sizes, availability
  * tags, demo labelling); generic controls come straight from shadcn.
  */
-import type { ComponentProps, ReactNode } from "react";
+import { lazy, Suspense, useState, type ComponentProps, type ReactNode } from "react";
 import type { Availability } from "@james/marine";
 import { formatAge } from "@james/marine";
 import { cn } from "@/lib/utils";
@@ -14,10 +14,8 @@ import { Card as UICard, CardAction, CardContent, CardHeader, CardTitle } from "
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Sheet as UISheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 /** @deprecated use `cn` from "@/lib/utils" */
 export const cx = cn;
@@ -76,7 +74,11 @@ export function Button({ variant = "outline", size = "md", type = "button", ...r
   return <UIButton type={type} variant={VARIANT[variant]} size={SIZE[size]} {...rest} />;
 }
 
-/** Square icon button with an accessible name and a tooltip. */
+/**
+ * Square icon button with an accessible name. The browser's own title tooltip
+ * covers mouse users; on the helm touchscreen the label is read by assistive
+ * technology only (hover tooltips do not work on touch).
+ */
 export function IconButton({
   label,
   children,
@@ -86,22 +88,18 @@ export function IconButton({
   ...rest
 }: Omit<ComponentProps<"button">, "children"> & { label: string; active?: boolean; children: ReactNode; size?: "sm" | "md" }) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <UIButton
-          type="button"
-          variant="outline"
-          size={size === "sm" ? "icon-sm" : "icon"}
-          aria-label={label}
-          aria-pressed={active}
-          className={cn(active && "border-primary bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary dark:border-primary dark:bg-primary/15", className)}
-          {...rest}
-        >
-          {children}
-        </UIButton>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <UIButton
+      type="button"
+      variant="outline"
+      size={size === "sm" ? "icon-sm" : "icon"}
+      aria-label={label}
+      aria-pressed={active}
+      title={label}
+      className={cn(active && "border-primary bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary dark:border-primary dark:bg-primary/15", className)}
+      {...rest}
+    >
+      {children}
+    </UIButton>
   );
 }
 
@@ -214,35 +212,30 @@ export function DemoBadge({ className }: { className?: string }) {
   );
 }
 
-/** Side or bottom panel (shadcn Sheet, Radix Dialog: focus trap, Escape, scroll lock). */
-export function Sheet({
-  open,
-  onClose,
-  title,
-  description,
-  children,
-  side = "right",
-}: {
+export interface SheetProps {
   open: boolean;
   onClose: () => void;
   title: string;
   description?: string;
   children: ReactNode;
   side?: "right" | "bottom";
-}) {
+}
+
+const SheetPanel = lazy(() => import("./SheetPanel"));
+
+/**
+ * Side or bottom panel (shadcn Sheet, Radix Dialog: focus trap, Escape, scroll
+ * lock). The Radix code is loaded the first time a panel opens and then stays
+ * mounted so the close animation can play.
+ */
+export function Sheet(props: SheetProps) {
+  const [used, setUsed] = useState(props.open);
+  if (props.open && !used) setUsed(true);
+  if (!used) return null;
   return (
-    <UISheet open={open} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent
-        side={side}
-        className={cn("gap-0 bg-card", side === "right" ? "w-full sm:max-w-md" : "max-h-[85vh] rounded-t-2xl")}
-      >
-        <SheetHeader className="border-b px-5 py-4">
-          <SheetTitle>{title}</SheetTitle>
-          <SheetDescription className={description ? undefined : "sr-only"}>{description ?? title}</SheetDescription>
-        </SheetHeader>
-        <div className="scroll-thin safe-b flex-1 overflow-y-auto p-5">{children}</div>
-      </SheetContent>
-    </UISheet>
+    <Suspense fallback={null}>
+      <SheetPanel {...props} />
+    </Suspense>
   );
 }
 

@@ -89,7 +89,9 @@ touch-sized for use aboard), lucide icons, Inter (bundled, OFL). Theme tokens us
 names (`background`, `card`, `primary`, `muted-foreground`, …) plus marine extras (`port`,
 `stbd`, `true`, `ok`, `warn`, `demo`) with night, day and red-night palettes in `src/app.css`.
 James-specific building blocks (cards, availability tags, segmented controls, sheets, status
-banners, meters) live in `src/components/common.tsx` on top of shadcn. noVNC is loaded only when a chart or desktop view opens. One
+banners, meters) live in `src/components/common.tsx` on top of shadcn. To keep the first load
+small, the Radix-based slide-out panel (`SheetPanel.tsx`) and the phone split picker
+(`SplitSelect.tsx`) are separate chunks loaded on first use. noVNC is loaded only when a chart or desktop view opens. One
 `DataStore` holds a single WebSocket for the whole app; components subscribe per metric, and
 one shared 1 Hz tick re-evaluates freshness, so stale states appear without new data.
 

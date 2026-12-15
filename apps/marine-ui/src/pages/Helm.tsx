@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Hand, Keyboard, Maximize, Minimize, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import {
   SPLIT_PRESETS,
@@ -21,6 +20,7 @@ import { NumericInstrument } from "../components/widgets/Numeric";
 import { WindInstrument } from "../components/widgets/Wind";
 import { Button, cx, DemoBadge, Dot, IconButton, Pill, Segmented, Sheet } from "../components/common";
 
+const SplitSelect = lazy(() => import("../components/SplitSelect"));
 const SPLIT_LABEL: Record<SplitPreset, string> = { "80/20": "80/20", "70/30": "70/30", "60/40": "60/40", chart: "Chart", instruments: "Instr." };
 
 export function HelmPage({ immersive, setImmersive }: { immersive: boolean; setImmersive: (v: boolean) => void }) {
@@ -79,18 +79,9 @@ export function HelmPage({ immersive, setImmersive }: { immersive: boolean; setI
           {!narrow ? (
             <Segmented size="sm" label="Chart / instrument split" value={split} options={SPLIT_PRESETS.map((s) => ({ value: s, label: SPLIT_LABEL[s] }))} onChange={(v) => setPrefs({ helmSplit: v })} />
           ) : (
-            <Select value={split} onValueChange={(v) => setPrefs({ helmSplit: v as SplitPreset })}>
-              <SelectTrigger size="sm" aria-label="Chart / instrument split" className="bg-muted/40 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent align="end">
-                {SPLIT_PRESETS.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {SPLIT_LABEL[s]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Suspense fallback={<span className="inline-block h-9 w-[5.5rem] rounded-lg border border-border bg-muted/40" aria-hidden />}>
+              <SplitSelect value={split} options={SPLIT_PRESETS.map((s) => ({ value: s, label: SPLIT_LABEL[s] }))} onChange={(v) => setPrefs({ helmSplit: v })} />
+            </Suspense>
           )}
           {fr.chart > 0 && info.supportsInteraction && provider === "opencpn-vnc" && (
             <>

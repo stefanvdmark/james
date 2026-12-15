@@ -69,7 +69,8 @@ Signal K, the HA stand-in and websockify → TigerVNC → OpenCPN:
 After the move to shadcn/ui (December 2026) the full bench pass above was repeated on every
 page, in all three themes and on desktop, tablet, phone and kiosk: all checks pass. The narrow
 Helm bar now uses a shadcn Select for the split, and the source chips truncate instead of
-running under it.
+running under it. Hover-only tooltips were dropped (useless on a touchscreen; icon buttons keep
+their accessible names and a native `title`), and panel close buttons are 44 px again.
 
 Issues found and fixed during these runs: CLI prompts failed with piped input; installer
 aborted silently on a fresh install and mis-recorded the previous release; service user name
@@ -96,11 +97,12 @@ password (its blacklist); James retried with backoff and connected.
   (250 ms coalescing); demo feed ~8 KiB/s.
 - VNC: James only forwards bytes; the cost is in TigerVNC encoding and the browser's decoding,
   the same as the existing noVNC page. Quality presets (Settings) trade sharpness for bandwidth.
-- Browser: Helm page JS heap ~11 MiB. Download: 161 KiB gzip main bundle (104 KiB before the
-  shadcn/ui move; Radix accounts for the difference), 56 KiB gzip noVNC chunk (only when a
-  chart opens), 12 KiB CSS, Inter subsets as needed. Served pre-compressed from the boat
-  server, so this is a one-off LAN download per browser.
-- Release: 867 KiB tarball; `server.mjs` ~1 MB, no native modules, no `npm install` on the Pi.
+- Browser: Helm page JS heap ~11 MiB. Download: 111 KiB gzip main bundle (104 KiB before the
+  shadcn/ui move). The Radix code for slide-out panels (~31 KiB gzip, shared with the phone
+  split picker) loads the first time a panel opens; the phone-only split picker adds ~17 KiB
+  on phones; the noVNC chunk (56 KiB gzip) loads only when a chart opens. 12 KiB CSS, Inter
+  subsets as needed. Served pre-compressed from the boat server.
+- Release: 883 KiB tarball; `server.mjs` ~1 MB, no native modules, no `npm install` on the Pi.
 
 The systemd unit caps James at `CPUQuota=60%`, `MemoryHigh=160M`, `MemoryMax=256M`, `Nice=5`.
 Pi 5 (arm64) figures still need to be measured aboard.
