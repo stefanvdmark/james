@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MutableRefObject } from "react";
 import { KeyRound, Loader2, MonitorX, RefreshCw, ShieldAlert } from "lucide-react";
 import type RFB from "@novnc/novnc";
 import { KEYSYM, keysymFor, vncSecret, vncUrl } from "../lib/vnc";
@@ -10,6 +10,23 @@ export interface VncStatus {
   state: VncState;
   detail: string | null;
   desktopName: string | null;
+}
+
+/** Imperative access for the Navigation view: allowlisted shortcuts only (the caller decides which). */
+export interface VncControl {
+  connected(): boolean;
+  /** Press (Ctrl+)key and release, even while the view is otherwise view-only. Returns false if not connected. */
+  sendShortcut(k: { ctrl: boolean; keysym: number; code: string }): boolean;
+}
+
+const CONTROL_L = 0xffe3;
+
+/** iOS Safari keeps canvas memory of removed canvases alive until their size is zero. */
+function releaseCanvases(el: HTMLElement | null) {
+  el?.querySelectorAll("canvas").forEach((c) => {
+    c.width = 0;
+    c.height = 0;
+  });
 }
 
 const QUALITY = { auto: { q: 6, c: 2 }, low: { q: 3, c: 7 }, high: { q: 8, c: 1 } } as const;
@@ -30,7 +47,9 @@ export function VncView({
   dim = false,
   onStatus,
   className,
+  control,
 }: {
+  control?: MutableRefObject<VncControl | null>;
   interactive: boolean;
   quality?: keyof typeof QUALITY;
   keypad?: boolean;
@@ -50,9 +69,11 @@ export function VncView({
   const onStatusRef = useRef(onStatus);
   onStatusRef.current = onStatus;
 
+  const statusRef = useRef<VncState>("connecting");
   const setStatus = (s: Partial<VncStatus>) =>
     setStatusState((prev) => {
       const next = { ...prev, ...s };
+      statusRef.current = next.state;
       onStatusRef.current?.(next);
       return next;
     });
@@ -63,6 +84,7 @@ export function VncView({
     let rfb: RFB | null = null;
     let ended = false;
     let reachedAuth = false;
+    const hostEl = host.current;
     authFailed.current = false;
     credentialsPending.current = false;
     setStatus({ state: "connecting", detail: null });
@@ -130,8 +152,59 @@ export function VncView({
         /* already closed */
       }
       rfbRef.current = null;
+      releaseCanvases(hostEl);
     };
   }, [attempt, quality]);
+
+  // Imperative control (Navigation view). Keys go through the one existing RFB connection.
+  useEffect(() => {
+    if (!control) return;
+    control.current = {
+      connected: () => Boolean(rfbRef.current) && statusRef.current === "connected",
+      sendShortcut: ({ ctrl, keysym, code }) => {
+        const rfb = rfbRef.current;
+        if (!rfb || statusRef.current !== "connected") return false;
+        const wasViewOnly = rfb.viewOnly;
+        rfb.viewOnly = false; // noVNC drops sendKey in view-only mode
+        try {
+          if (ctrl) rfb.sendKey(CONTROL_L, "ControlLeft", true);
+          rfb.sendKey(keysym, code);
+        } finally {
+          if (ctrl) rfb.sendKey(CONTROL_L, "ControlLeft", false);
+          rfb.viewOnly = wasViewOnly;
+        }
+        return true;
+      },
+    };
+    return () => {
+      control.current = null;
+    };
+  }, [control]);
+
+  // Recover after Safari restores the page from its back/forward cache, after the
+  // network returns, and rescale after an orientation change.
+  useEffect(() => {
+    const kick = () => {
+      if (statusRef.current === "disconnected" || statusRef.current === "paused") {
+        authFailed.current = false;
+        failures.current = 0;
+        setAttempt((a) => a + 1);
+      }
+    };
+    const onShow = (e: PageTransitionEvent) => e.persisted && kick();
+    const onOrient = () => {
+      const rfb = rfbRef.current;
+      if (rfb) window.setTimeout(() => ((rfb.scaleViewport = false), (rfb.scaleViewport = true)), 300);
+    };
+    window.addEventListener("pageshow", onShow);
+    window.addEventListener("online", kick);
+    window.addEventListener("orientationchange", onOrient);
+    return () => {
+      window.removeEventListener("pageshow", onShow);
+      window.removeEventListener("online", kick);
+      window.removeEventListener("orientationchange", onOrient);
+    };
+  }, []);
 
   // Interaction mode changes apply to the live connection.
   useEffect(() => {

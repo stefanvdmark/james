@@ -31,6 +31,8 @@ export interface Bootstrap {
   layouts: { helm: Layout; overview: Layout };
   vnc: { enabled: boolean; label: string };
   demo: { enabled: boolean; scenarios: { id: DemoScenario; label: string; description: string }[] };
+  /** Experimental features enabled on the server (absent on older servers). */
+  experiments?: { navigation: boolean };
   serverTime: number;
 }
 

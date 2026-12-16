@@ -163,6 +163,10 @@ export const VesselModeSchema = z.enum(VESSEL_MODES);
 // ---------------------------------------------------------------------------
 
 const httpUrl = z.string().url().refine((u) => /^https?:\/\//.test(u), "must be http(s)");
+const loopbackHttpUrl = z
+  .string()
+  .url()
+  .refine((u) => /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\/?$/.test(u), "must be http://127.0.0.1:<port> (loopback only)");
 const wsUrl = z.string().url().refine((u) => /^wss?:\/\//.test(u) || /^tcp:\/\//.test(u), "must be ws(s):// or tcp://");
 
 export const AppConfigSchema = z.object({
@@ -245,6 +249,41 @@ export const ConfigSchema = z.object({
     })
     .default({ storage: [{ mount: "/", label: "Root filesystem" }], services: [], internetProbe: null, tailscaleInterface: true }),
   demo: z.object({ enabled: z.boolean().default(true) }).default({ enabled: true }),
+  /** Experimental features. Off unless explicitly enabled in the configuration file. */
+  experiments: z
+    .object({
+      /** Experimental touch Navigation view (OpenCPN routes, route creation, weather routing). */
+      navigation: z.boolean().default(false),
+    })
+    .default({ navigation: false }),
+  /** OpenCPN integration for the experimental Navigation view. */
+  opencpn: z
+    .object({
+      /** james_bridge_pi plugin inside OpenCPN (loopback only; token in secrets.json). */
+      bridge: z
+        .object({ enabled: z.boolean().default(false), url: loopbackHttpUrl.default("http://127.0.0.1:8091") })
+        .default({ enabled: false, url: "http://127.0.0.1:8091" }),
+      /** OpenCPN's own REST server (OpenCPN 5.10 or newer only). Used for route activation. */
+      rest: z
+        .object({
+          enabled: z.boolean().default(false),
+          url: z.string().url().refine((u) => /^https:\/\//.test(u), "must be https").default("https://127.0.0.1:8443"),
+          /** Client name shown in OpenCPN's pairing dialog. */
+          source: z.string().regex(/^[A-Za-z0-9_-]{3,40}$/).default("james"),
+        })
+        .default({ enabled: false, url: "https://127.0.0.1:8443", source: "james" }),
+      /**
+       * Route activation from James. "disabled" (default) leaves activation to OpenCPN's own UI.
+       * Enable only after checking OpenCPN's NMEA outputs: an active route makes OpenCPN send
+       * RMB/APB/XTE, which an autopilot in track mode may follow.
+       */
+      navigationCommands: z.enum(["disabled", "enabled"]).default("disabled"),
+    })
+    .default({
+      bridge: { enabled: false, url: "http://127.0.0.1:8091" },
+      rest: { enabled: false, url: "https://127.0.0.1:8443", source: "james" },
+      navigationCommands: "disabled",
+    }),
 });
 export type Config = z.infer<typeof ConfigSchema>;
 
@@ -253,5 +292,7 @@ export const SecretsSchema = z.object({
   passwordHash: z.string().max(400).optional(),
   signalkToken: z.string().max(4000).optional(),
   homeassistantToken: z.string().max(4000).optional(),
+  /** Token of the james_bridge_pi OpenCPN plugin (from ~/.opencpn/plugins/james_bridge/token). */
+  opencpnBridgeToken: z.string().min(32).max(200).optional(),
 });
 export type Secrets = z.infer<typeof SecretsSchema>;

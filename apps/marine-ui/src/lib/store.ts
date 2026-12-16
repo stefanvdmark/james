@@ -10,6 +10,8 @@ import {
   type SourceStatus,
   type StreamMessage,
 } from "@james/marine";
+import type { NavStreamMessage } from "@james/marine";
+import { navStore } from "./navigation";
 
 export type LinkState = "connecting" | "open" | "closed";
 
@@ -75,6 +77,7 @@ class DataStore {
       } catch {
         return;
       }
+      if ((msg as unknown as NavStreamMessage).type === "opencpn") return navStore.receive((msg as unknown as NavStreamMessage).state);
       this.handle(msg);
     };
     ws.onclose = () => {
@@ -82,6 +85,7 @@ class DataStore {
       this.ws = null;
       this.link = "closed";
       this.linkDownSince ??= Date.now();
+      navStore.setLinkDown(true);
       this.emitAll();
       const delay = Math.min(15_000, 500 * 2 ** this.attempt++) * (0.6 + Math.random() * 0.4);
       this.retryTimer = window.setTimeout(() => this.open(), delay);
