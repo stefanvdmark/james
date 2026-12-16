@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   Anchor,
+  Compass,
   Expand,
   Gauge,
   LayoutDashboard,
@@ -32,6 +33,16 @@ export const NAV = [
   { path: "/apps", label: "Apps", icon: LayoutGrid },
   { path: "/settings", label: "Settings", icon: Settings },
 ] as const;
+
+/** Main navigation entries, plus the experimental Navigation view when the server enables it. */
+export function useNavItems() {
+  const boot = useBootstrap();
+  return useMemo(() => {
+    const items: { path: string; label: string; icon: typeof Compass }[] = [...NAV];
+    if (boot.experiments?.navigation) items.splice(2, 0, { path: "/navigation", label: "Nav", icon: Compass });
+    return items;
+  }, [boot.experiments?.navigation]);
+}
 
 export function Mark({ size = 26 }: { size?: number }) {
   return (
@@ -229,9 +240,10 @@ export function StatusBar({ immersive, onExitImmersive }: { immersive: boolean; 
 
 export function NavRail() {
   const path = usePath();
+  const items = useNavItems();
   return (
     <nav aria-label="Main" className="hidden w-[84px] shrink-0 flex-col items-stretch gap-1 border-r border-border bg-card px-2 py-3 md:flex">
-      {NAV.map((n) => {
+      {items.map((n) => {
         const active = n.path === "/" ? path === "/" : path.startsWith(n.path);
         return (
           <a
@@ -255,9 +267,10 @@ export function NavRail() {
 
 export function BottomNav() {
   const path = usePath();
+  const items = useNavItems();
   return (
-    <nav aria-label="Main" className="safe-b grid shrink-0 grid-cols-6 border-t border-border bg-card md:hidden">
-      {NAV.map((n) => {
+    <nav aria-label="Main" className={cx("safe-b grid shrink-0 border-t border-border bg-card md:hidden", items.length > 6 ? "grid-cols-7" : "grid-cols-6")}>
+      {items.map((n) => {
         const active = n.path === "/" ? path === "/" : path.startsWith(n.path);
         return (
           <a

@@ -139,5 +139,15 @@
     "internetProbe": { "host": "1.1.1.1", "port": 443 },
     "tailscaleInterface": true
   },
-  "demo": { "enabled": true }
+  "demo": { "enabled": true },
+  "experiments": {
+    "$comment": "Experimental Navigation view (OpenCPN touch layer). Off by default; see NAVIGATION-EXPERIMENT.md before turning it on.",
+    "navigation": false
+  },
+  "opencpn": {
+    "$comment": "Only used by the Navigation experiment. bridge = james_bridge_pi plugin (loopback, token via set-opencpn-token). rest = OpenCPN 5.10+ REST server, used only for route activation and only when navigationCommands is \"enabled\".",
+    "bridge": { "enabled": false, "url": "http://127.0.0.1:8091" },
+    "rest": { "enabled": false, "url": "https://127.0.0.1:8443", "source": "james" },
+    "navigationCommands": "disabled"
+  }
 }

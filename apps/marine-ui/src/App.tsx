@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { api, ApiError, type Bootstrap } from "./lib/api";
 import { BootstrapProvider } from "./lib/bootstrap";
@@ -16,6 +16,8 @@ import { RemoteDesktopPage } from "./pages/RemoteDesktop";
 import { AppViewPage } from "./pages/AppView";
 import { SettingsPage } from "./pages/Settings";
 import { LoginPage } from "./pages/Login";
+// Experimental: loaded only when someone opens the Navigation view.
+const NavigationPage = lazy(() => import("./pages/Navigation").then((m) => ({ default: m.NavigationPage })));
 
 type Phase = { kind: "loading" } | { kind: "login" } | { kind: "error"; message: string } | { kind: "ready"; boot: Bootstrap };
 
@@ -99,6 +101,13 @@ function Shell({ demoAllowed }: { demoAllowed: boolean }) {
   else if (path.startsWith("/helm")) {
     page = <HelmPage immersive={immersiveNow} setImmersive={setImmersive} />;
     fill = true;
+  } else if (path.startsWith("/navigation")) {
+    page = (
+      <Suspense fallback={<div className="flex h-full items-center justify-center text-muted-foreground"><Loader2 className="animate-spin" /></div>}>
+        <NavigationPage />
+      </Suspense>
+    );
+    fill = true;
   } else if (path.startsWith("/anchor")) page = <AnchorPage />;
   else if (path.startsWith("/systems")) page = <SystemsPage />;
   else if (path === "/apps/desktop") {
@@ -118,7 +127,8 @@ function Shell({ demoAllowed }: { demoAllowed: boolean }) {
         {!immersiveNow && <NavRail />}
         <main className={fill ? "min-h-0 min-w-0 flex-1 overflow-hidden" : "scroll-thin min-h-0 min-w-0 flex-1 overflow-y-auto"}>{page}</main>
       </div>
-      {!immersiveNow && <BottomNav />}
+      {/* The Navigation view has its own bottom toolbar (with a way back under More). */}
+      {!immersiveNow && !path.startsWith("/navigation") && <BottomNav />}
     </div>
   );
 }

@@ -24,6 +24,8 @@ import { Limiter, Sessions, verifyPassword } from "./auth.js";
 import { VncProxy } from "./vnc.js";
 import { collectHealth } from "./system.js";
 import { Cached, probeHttp, probeTcp } from "./probes.js";
+import { NavigationController } from "./opencpn/controller.js";
+import type { NavCommand, NavStreamMessage, WeatherPlanInput } from "@james/marine";
 
 export const VERSION = "0.3.0";
 export const SESSION_COOKIE = "james_session";
@@ -45,6 +47,7 @@ export interface JamesServer {
   signalk: SignalKAdapter | null;
   homeassistant: HomeAssistantAdapter | null;
   vnc: VncProxy | null;
+  navigation: NavigationController | null;
   close(): Promise<void>;
 }
 
@@ -100,6 +103,9 @@ export function createJamesServer(o: AppOptions): JamesServer {
     handleProtocols: (protocols) => (protocols.has("binary") ? "binary" : false),
   });
   const vnc = config.vnc.enabled ? new VncProxy(config.vnc.upstream, config.vnc.maxClients, vncWss, log) : null;
+
+  // Experimental Navigation view (OpenCPN). Nothing runs unless the flag is on.
+  const navigation = config.experiments.navigation ? new NavigationController({ config, secrets, dataDir: o.dataDir, log, clock }) : null;
 
   let streams = 0;
 
@@ -343,6 +349,7 @@ export function createJamesServer(o: AppOptions): JamesServer {
         layouts: { helm: store.layout("helm"), overview: store.layout("overview") },
         vnc: { enabled: Boolean(vnc), label: config.vnc.label },
         demo: { enabled: config.demo.enabled, scenarios: DEMO_SCENARIOS },
+        experiments: { navigation: Boolean(navigation) },
         serverTime: clock(),
       });
     }
@@ -374,6 +381,10 @@ export function createJamesServer(o: AppOptions): JamesServer {
       }
       if (method === "DELETE") return json(res, 200, store.resetLayout(kind));
     }
+    if (p.startsWith("/api/v1/opencpn/")) {
+      if (!navigation) return fail(res, 404, "not_found", "The Navigation experiment is not enabled.");
+      return handleNavigation(req, res, p, method, navigation);
+    }
     if (p === "/api/v1/homeassistant/entities" && method === "GET") {
       if (!homeassistant) return fail(res, 409, "not_configured", "Home Assistant is not configured.");
       try {
@@ -381,6 +392,50 @@ export function createJamesServer(o: AppOptions): JamesServer {
       } catch (err) {
         return fail(res, 503, "unavailable", (err as Error).message);
       }
+    }
+    return fail(res, 404, "not_found", "Not found.");
+  };
+
+  const handleNavigation = async (req: IncomingMessage, res: ServerResponse, p: string, method: string, nav: NavigationController) => {
+    if (p === "/api/v1/opencpn/state" && method === "GET") return json(res, 200, nav.state());
+    if (p === "/api/v1/opencpn/command" && method === "POST") {
+      const body = (await readBody(req)) as Partial<NavCommand>;
+      if (typeof body.op !== "string" || typeof body.requestId !== "string" || typeof body.clientId !== "string" || body.requestId.length > 80 || body.clientId.length > 80) {
+        return fail(res, 400, "bad_request", "op, requestId and clientId are required.");
+      }
+      const cmd: NavCommand = {
+        op: body.op as NavCommand["op"],
+        requestId: body.requestId,
+        clientId: body.clientId,
+        clientLabel: typeof body.clientLabel === "string" ? body.clientLabel.slice(0, 40) : undefined,
+        confirm: body.confirm === true,
+        args: body.args && typeof body.args === "object" ? body.args : {},
+      };
+      const result = await nav.command(cmd);
+      log.info({ area: "opencpn", op: cmd.op, outcome: result.outcome, client: cmd.clientLabel }, "Navigation command");
+      return json(res, 200, result);
+    }
+    try {
+      if (p === "/api/v1/opencpn/weather" && method === "GET") return json(res, 200, await nav.weatherOverview());
+      if (p === "/api/v1/opencpn/weather/check" && method === "POST") {
+        const b = (await readBody(req)) as Partial<WeatherPlanInput>;
+        const pt = (x: unknown) => {
+          const q = x as { lat?: unknown; lon?: unknown; label?: unknown } | undefined;
+          const lat = Number(q?.lat);
+          const lon = Number(q?.lon);
+          return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 85 && Math.abs(lon) <= 180 ? { lat, lon, label: String(q?.label ?? "").slice(0, 60) || `${lat.toFixed(3)}, ${lon.toFixed(3)}` } : null;
+        };
+        const from = pt(b.from);
+        const to = pt(b.to);
+        const departure = Number(b.departure);
+        const expectedSpeedKn = Number(b.expectedSpeedKn);
+        if (!from || !to || !Number.isFinite(departure) || !(expectedSpeedKn > 0 && expectedSpeedKn < 40)) return fail(res, 400, "bad_request", "from, to, departure and expectedSpeedKn are required.");
+        const preset = b.preset === "comfort" || b.preset === "performance" ? b.preset : "balanced";
+        return json(res, 200, await nav.weatherPlanCheck({ from, to, departure, expectedSpeedKn, preset }));
+      }
+      if (p === "/api/v1/opencpn/log" && method === "GET") return json(res, 200, await nav.openCpnLog(200));
+    } catch (err) {
+      return fail(res, 503, "unavailable", (err as Error).message);
     }
     return fail(res, 404, "not_found", "Not found.");
   };
@@ -427,6 +482,10 @@ export function createJamesServer(o: AppOptions): JamesServer {
     };
     send(hub.snapshot());
     const unsubscribe = hub.subscribe(send);
+    const unsubscribeNav = navigation?.subscribe((state) => {
+      const m: NavStreamMessage = { type: "opencpn", state };
+      if (ws.readyState === ws.OPEN && ws.bufferedAmount < 512 * 1024) ws.send(JSON.stringify(m));
+    });
     const heartbeat = setInterval(() => send({ type: "heartbeat", serverTime: clock() }), 10_000);
     heartbeat.unref?.();
     ws.on("message", () => {
@@ -435,6 +494,7 @@ export function createJamesServer(o: AppOptions): JamesServer {
     ws.on("close", () => {
       streams--;
       unsubscribe();
+      unsubscribeNav?.();
       clearInterval(heartbeat);
     });
     ws.on("error", () => ws.terminate());
@@ -443,6 +503,7 @@ export function createJamesServer(o: AppOptions): JamesServer {
   if (o.startAdapters !== false) {
     signalk?.start();
     homeassistant?.start();
+    navigation?.start();
   }
   const sweep = setInterval(() => sessions.sweep(), 3600_000);
   sweep.unref();
@@ -455,8 +516,10 @@ export function createJamesServer(o: AppOptions): JamesServer {
     signalk,
     homeassistant,
     vnc,
+    navigation,
     async close() {
       clearInterval(sweep);
+      await navigation?.stop();
       await signalk?.stop();
       await homeassistant?.stop();
       demo.stop();

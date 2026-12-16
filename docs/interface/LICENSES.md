@@ -30,6 +30,13 @@ so every package that can end up in the bundle has its licence text included).
 `@james/marine`, `@james/marine-server`, `@james/marine-ui` and the deployment scripts are
 part of this repository (Rumbline).
 
+**james_bridge_pi** (`integrations/opencpn/james_bridge_pi`, shipped as source in the release's
+`opencpn-bridge/`, built on the Pi) is an OpenCPN plugin and is licensed **GPL-2.0-or-later**
+(full text in its `LICENSE`), because it links against OpenCPN's plugin API; it contains
+OpenCPN's `ocpn_plugin.h` (GPL-2.0-or-later, 5.14.2, commit `bd6986a`) unmodified. James itself only
+talks to it over loopback HTTP and contains none of its code. Build dependencies: CMake
+(BSD-3-Clause), GCC (GPL-3.0 with runtime exception), wxWidgets 3.2 (wxWindows Library Licence).
+
 ## Build and test tooling (not shipped)
 
 | Package | Version | Licence |
@@ -52,7 +59,8 @@ part of this repository (Rumbline).
 | Signal K server | 2.38.0 | Apache-2.0 | REST + WebSocket, read-only subscription |
 | Hoeken's Anchor Alarm (Signal K plugin) | 2.13.3 on the bench | Apache-2.0 | reads `navigation.anchor.*`; links/embeds its web app |
 | Freeboard-SK | 3.5.0 on the bench | Apache-2.0 | linked / embedded web app |
-| OpenCPN | 5.8.4 on the bench | GPL-2.0-or-later | shown through VNC only (screen pixels); no code used |
+| OpenCPN | 5.14.2 on the bench (5.8.4 earlier); Flathub 5.14.2-1 aboard | GPL-2.0-or-later | shown through VNC (screen pixels); with the Navigation experiment also through the separate GPL bridge plugin above and, on ≥ 5.10, its REST server; no OpenCPN code in James |
+| OpenCPN Weather Routing and GRIB plugins | not installed on the bench | GPL-3.0-or-later / GPL-2.0-or-later | their files are read (formats only); not bundled, not modified |
 | TigerVNC | Debian package | GPL-2.0-or-later | VNC server; James proxies its RFB stream |
 | noVNC / websockify (system packages on the Pi) | 1.3.0 / 0.10.0 | MPL-2.0 / LGPL-3.0 | James connects to the existing websockify endpoint |
 | Home Assistant | — | Apache-2.0 | WebSocket API, read-only messages |

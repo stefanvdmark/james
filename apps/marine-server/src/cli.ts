@@ -54,6 +54,8 @@ Usage: node server.mjs [command]
   set-password            set the James sign-in password (stored as a scrypt hash in the secrets file)
   hash-password           print a scrypt hash for a password (for manual secrets files)
   set-ha-token            store a Home Assistant long-lived access token in the secrets file
+  set-opencpn-token       store the james_bridge_pi token (experimental Navigation view); reads a
+                          token file path as argument or the token from stdin
   request-signalk-token   ask Signal K for a read-only device token (approve it in the Signal K admin UI)
   discover-ha             list Home Assistant sensor entities (read-only) to help write the mapping
 `;
@@ -96,6 +98,18 @@ async function runCommand(cmd: string): Promise<number> {
       process.stdout.write(`Saved to ${file} (mode 600). Restart James to apply.\n`);
       return 0;
     }
+    case "set-opencpn-token": {
+      const file = secretsFileFrom(env);
+      const src = process.argv[3];
+      let token: string;
+      if (src) {
+        token = fs.readFileSync(src, "utf8").trim();
+      } else token = (await askHidden("OpenCPN bridge token (from <OpenCPN data dir>/plugins/james_bridge/token): ")).trim();
+      if (!/^[A-Za-z0-9]{32,200}$/.test(token)) return fail("That does not look like a bridge token (32+ letters/digits).");
+      updateSecrets(file, { opencpnBridgeToken: token });
+      process.stdout.write(`Saved to ${file} (mode 600). Restart James to apply.\n`);
+      return 0;
+    }
     case "check-config": {
       try {
         const c = loadConfig(env);
@@ -109,6 +123,7 @@ async function runCommand(cmd: string): Promise<number> {
             `  Signal K: ${c.config.signalk.enabled ? c.config.signalk.url : "disabled"} — ${sk} metrics, token ${c.secrets.signalkToken ? "set" : "not set"}`,
             `  Home Assistant: ${c.config.homeassistant.enabled ? c.config.homeassistant.url : "disabled"} — ${ha} metrics, token ${c.secrets.homeassistantToken ? "set" : "not set"}`,
             `  remote desktop: ${c.config.vnc.enabled ? c.config.vnc.upstream : "disabled"}`,
+            `  navigation experiment: ${c.config.experiments.navigation ? "on" : "off"} — bridge ${c.config.opencpn.bridge.enabled ? c.config.opencpn.bridge.url : "disabled"}, token ${c.secrets.opencpnBridgeToken ? "set" : "not set"}; REST ${c.config.opencpn.rest.enabled ? c.config.opencpn.rest.url : "disabled"}; route activation from James ${c.config.opencpn.navigationCommands}`,
             `  applications: ${c.config.apps.map((a) => a.id).join(", ") || "none"}`,
             `  data dir: ${c.dataDir}`,
             ...c.warnings.map((w) => `  warning: ${w}`),
