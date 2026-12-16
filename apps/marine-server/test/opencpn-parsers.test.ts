@@ -4,6 +4,8 @@ import { inspectGrib } from "../src/opencpn/grib.js";
 import { parseBoatFile, parseGpxRoute, parseWrConfiguration, plannedFromGpx } from "../src/opencpn/gpx.js";
 import { apiKeyForPin } from "../src/opencpn/rest.js";
 import { versionFromTitle } from "../src/opencpn/controller.js";
+import { planChecks } from "../src/opencpn/weather.js";
+import type { GribFileSummary, WeatherOverview } from "@james/marine";
 import { BOAT_XML, grib1Message, grib2Message, WR_CONFIG, WR_GPX } from "./opencpn-fixtures.js";
 
 const REF = new Date(Date.UTC(2026, 5, 1, 6, 0));
@@ -106,5 +108,38 @@ describe("OpenCPN REST and version helpers", () => {
     expect(versionFromTitle("OpenCPN 5.8.4")).toBe("5.8.4");
     expect(versionFromTitle("OpenCPN 5.12.4 - chart")).toBe("5.12.4");
     expect(versionFromTitle(null)).toBeNull();
+  });
+});
+
+describe("weather plan checks", () => {
+  const H = 3600_000;
+  const t0 = Date.UTC(2026, 5, 1, 6, 0);
+  const grib = (over: Partial<GribFileSummary>): GribFileSummary => ({
+    name: "f.grb2", size: 1, mtime: t0, status: "ok", detail: null, edition: 2, centre: "NCEP",
+    referenceTimes: [t0], validFrom: t0, validTo: t0 + 48 * H,
+    bbox: { latMin: 50, latMax: 55, lonMin: 0, lonMax: 6 }, parameters: ["Wind U", "Wind V"], messages: 2, ...over,
+  });
+  const overview = (over: Partial<WeatherOverview>): WeatherOverview => ({
+    at: t0, bridge: true, plugin: { window: null, configFound: true }, grib: { files: [grib({})], error: null },
+    boats: [{ name: "Boat.xml", polars: [{ file: "first27.pol", found: true }], valid: true }], polars: ["first27.pol"],
+    positions: [], configurations: [], planned: [], errors: [], ...over,
+  });
+  const plan = { from: { lat: 52.46, lon: 4.55, label: "IJmuiden" }, to: { lat: 52.47, lon: 1.76, label: "Lowestoft" }, departure: t0 + 2 * H, expectedSpeedKn: 5, preset: "balanced" as const };
+  const state = (o: WeatherOverview, id: string, p = plan) => planChecks(o, p, null, t0 + H).find((c) => c.id === id)?.state;
+
+  it("passes a covering forecast with boat and polar", () => {
+    const o = overview({});
+    for (const id of ["grib.area", "grib.time", "grib.wind", "grib.age", "boat"]) expect(state(o, id)).toBe("ok");
+    expect(state(o, "plugin")).toBe("unknown"); // window never opened: James does not pretend it is ready
+  });
+  it("flags a missing polar, a too-small area, a too-short forecast and missing wind", () => {
+    expect(state(overview({ boats: [{ name: "Boat.xml", polars: [{ file: "gone.pol", found: false }], valid: true }] }), "boat")).toBe("warn");
+    expect(state(overview({ grib: { files: [grib({ bbox: { latMin: 52, latMax: 53, lonMin: 3, lonMax: 6 } })], error: null } }), "grib.area")).toBe("fail");
+    expect(state(overview({ grib: { files: [grib({ validTo: t0 + 6 * H })], error: null } }), "grib.time")).toBe("fail");
+    expect(state(overview({ grib: { files: [grib({ parameters: ["Pressure"] })], error: null } }), "grib.wind")).toBe("fail");
+    expect(state(overview({ grib: { files: [grib({ referenceTimes: [t0 - 48 * H] })], error: null } }), "grib.age")).toBe("warn");
+  });
+  it("does not inspect compressed GRIBs but does not call them missing either", () => {
+    expect(state(overview({ grib: { files: [grib({ status: "compressed", bbox: null, validFrom: null, validTo: null })], error: null } }), "grib")).toBe("unknown");
   });
 });

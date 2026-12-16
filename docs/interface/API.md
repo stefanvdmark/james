@@ -10,7 +10,9 @@ equal to the host the browser used, or listed in `server.allowedOrigins` (403 ot
 Request bodies must be `application/json` (415 otherwise), at most 64 KiB.
 
 The API is read-only towards the boat: no route sends anything to Signal K, Home Assistant or
-the VNC server except subscriptions and the VNC byte stream the user's browser produces.
+the VNC server except subscriptions and the VNC byte stream the user's browser produces. The
+only exception is the experimental Navigation view (`/api/v1/opencpn/*`, below), which exists
+only when `experiments.navigation` is true.
 
 ## Session
 
@@ -70,6 +72,33 @@ Subprotocol `binary`. Bridges RFB bytes to the configured upstream (websockify o
 The upstream cannot be chosen by the client (query parameters are ignored). 429 when
 `vnc.maxClients` connections are open. VNC authentication happens end-to-end between noVNC
 and the VNC server.
+
+## Navigation experiment — `/api/v1/opencpn/*`
+
+Only when `experiments.navigation` is `true`; otherwise every path answers 404. Same session
+and origin rules as the rest of the API. Background: [NAVIGATION-EXPERIMENT.md](NAVIGATION-EXPERIMENT.md).
+
+| Method | Path | Body | Response |
+| --- | --- | --- | --- |
+| GET | `/api/v1/opencpn/state` | — | `NavigationState`: `bridge` / `rest` link states, `opencpn` (version, instance, `restartedAt`), `fix` (with `fixTime`, `receivedAt`), `viewport`, `routes` (with points), `active` (route and waypoint GUIDs, only as OpenCPN reports them), `leg` (BTW, DTW, XTE from OpenCPN), `creation` (drawing lock holder), `pending` (awaited activation/deactivation), `capabilities`, recent `events`, `serverTime` |
+| POST | `/api/v1/opencpn/command` | `{ op, requestId, clientId, clientLabel?, confirm?, args? }` | `NavCommandResult` `{ outcome, message, data? }`, outcome `confirmed` (read back from OpenCPN) · `requested` (sent, not yet visible) · `ready` (keys may be sent now) · `fallback` (do it in OpenCPN; James will confirm) · `failed` · `unknown` (no reply; check OpenCPN). 400 on a malformed command |
+| GET | `/api/v1/opencpn/weather` | — | `WeatherOverview`: GRIB inventory, boats, polars, plugin positions/configurations, exported weather routes; 503 when the bridge is unreachable |
+| POST | `/api/v1/opencpn/weather/check` | `{ from:{lat,lon,label?}, to, departure (ms), expectedSpeedKn, preset? }` | `{ checks: [{ id, label, state: ok\|warn\|fail\|unknown, detail }], overview }` |
+| GET | `/api/v1/opencpn/log` | — | `{ lines }` — tail of `opencpn.log` |
+
+Command ops: `chart.zoom {factor}`, `chart.centerVessel`, `chart.jumpTo {lat, lon}`,
+`route.show {guid}`, `routeCreation.begin`, `routeCreation.takeOver`, `routeCreation.release`,
+`input.prepare {key}` / `input.sent {key}` (key `route.start` · `route.finish` ·
+`route.undoPoint`; only for the device holding the drawing lock; the keys themselves travel over
+that device's own VNC connection), `nav.activate {guid}` and `nav.deactivate` (both need
+`confirm: true`), `window.show {name: weather_routing|grib|route_manager}`,
+`weather.saveRoute {file}`, `rest.requestPin`, `rest.confirmPin {pin}`, `rest.forget`.
+A repeated `requestId` from the same `clientId` returns the first result without running the
+command again; activation, deactivation, saving and drawing start are single-flight.
+
+The data stream (`/api/v1/stream`) additionally carries `{ "type": "opencpn", "state": … }`
+when the experiment is on: once on connect and whenever the state changes (≈ 1/s while the
+position updates).
 
 ## Static files
 

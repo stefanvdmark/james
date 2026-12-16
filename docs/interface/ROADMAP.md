@@ -19,6 +19,26 @@ the boat needs next; nothing here is promised by date.
 6. **Alarm feed**: show active Signal K notifications (not only the anchor) with severity,
    read-only.
 
+## Experiment — Navigation view (OpenCPN touch layer)
+
+Built and bench-tested behind `experiments.navigation` (off by default); see
+[NAVIGATION-EXPERIMENT.md](NAVIGATION-EXPERIMENT.md) for the capability matrix. Before it can
+leave experiment status:
+
+1. **Validate aboard** on the Pi 5 with the real OpenCPN, GPS and touch devices: build and
+   enable `james_bridge_pi`, run route drawing, start/stop (natively confirmed), weather
+   wizard with the real Weather Routing and GRIB plugins; measure CPU next to OpenCPN.
+2. **iPhone/iPad hardware**: Safari touch input on the chart, background/foreground recovery,
+   wake lock, orientation, safe areas. Only Chromium emulation has been tested.
+3. **Phone chart area**: the shared 1280×800-class desktop is small on a phone; consider a
+   compact status strip in landscape and the window-level chart below.
+4. **Stream size**: send routes only when they change (now ~7 KB/s per client).
+5. **OpenCPN 5.10/5.12**: bench REST activation (PIN pairing, read-back) in an isolated setup
+   without any autopilot command path; keep `navigationCommands` disabled on the boat until then.
+6. **Upstream asks**: a plugin API to deactivate a route and to read follow mode; a remote
+   interface for the Weather Routing plugin (compute, progress, result) — until then calculation
+   stays in the plugin's own window.
+
 ## Production readiness — James Factory & Provisioning (P0 for commercial launch)
 
 Treat the current reference Pi as an engineering prototype, not a production image to clone

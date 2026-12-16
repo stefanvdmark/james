@@ -33,7 +33,7 @@ const cp = (from, to) => fs.cpSync(from, to, { recursive: true });
 cp(path.join(server, "dist/server.mjs"), path.join(out, "app/server.mjs"));
 if (fs.existsSync(path.join(server, "dist/server.mjs.LEGAL.txt"))) cp(path.join(server, "dist/server.mjs.LEGAL.txt"), path.join(out, "app/server.mjs.LEGAL.txt"));
 cp(path.join(server, "dist/public"), path.join(out, "app/public"));
-for (const doc of ["README.md", "ARCHITECTURE.md", "DEPLOYMENT.md", "ROADMAP.md", "LICENSES.md", "API.md", "MAPPING.md", "TEST-REPORT.md"]) {
+for (const doc of ["README.md", "ARCHITECTURE.md", "DEPLOYMENT.md", "ROADMAP.md", "LICENSES.md", "API.md", "MAPPING.md", "TEST-REPORT.md", "NAVIGATION-EXPERIMENT.md"]) {
   const f = path.join(root, "docs/interface", doc);
   if (fs.existsSync(f)) cp(f, path.join(out, "app", doc));
 }
@@ -44,6 +44,10 @@ for (const f of ["install.sh", "uninstall.sh"]) {
   cp(path.join(d, f), path.join(out, f));
   fs.chmodSync(path.join(out, f), 0o755);
 }
+// Source of the optional OpenCPN bridge plugin (experimental Navigation view); built on the Pi.
+const bridgeSrc = path.join(root, "integrations/opencpn/james_bridge_pi");
+fs.cpSync(bridgeSrc, path.join(out, "opencpn-bridge"), { recursive: true, filter: (f) => path.basename(f) !== "build" });
+fs.chmodSync(path.join(out, "opencpn-bridge/install.sh"), 0o755);
 // Licence texts of the third-party code bundled into server.mjs and the UI (see LICENSES.md).
 const reqServer = createRequire(path.join(server, "package.json"));
 const third = path.join(out, "app/THIRD-PARTY-LICENSES");

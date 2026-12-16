@@ -672,7 +672,7 @@ export class NavigationController {
       return { outcome: "confirmed", message: "OpenCPN discarded the route (fewer than two points)." };
     }
     if (route.pointCount >= 2) {
-      this.endCreation("saved", `OpenCPN lists "${route.name || "the route"}" with ${route.pointCount} points.`);
+      this.endCreation("saved", `OpenCPN lists ${route.name ? `"${route.name}"` : "the new route"} with ${route.pointCount} points.`);
       return { outcome: "confirmed", message: `Route finished: OpenCPN lists it with ${route.pointCount} points.`, data: { guid } };
     }
     this.endCreation("unknown", "OpenCPN still lists a route with fewer than two points; check route mode in OpenCPN.");

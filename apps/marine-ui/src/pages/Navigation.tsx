@@ -60,6 +60,16 @@ export function NavigationPage() {
   const [toast, setToast] = useState<NavCommandResult | null>(null);
   const [takeOver, setTakeOver] = useState(false);
   const control = useRef<VncControl | null>(null);
+  // On a short chart (phone portrait) the four chart buttons do not fit in one column: use 2×2.
+  const chartBox = useRef<HTMLDivElement>(null);
+  const [shortChart, setShortChart] = useState(false);
+  useEffect(() => {
+    const el = chartBox.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setShortChart(el.clientHeight < 240));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Informational results fade; failures and unknown outcomes stay until dismissed.
   useEffect(() => {
@@ -175,10 +185,10 @@ export function NavigationPage() {
       />
       <div className="relative flex min-h-0 flex-1">
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="relative min-h-0 flex-1">
+          <div ref={chartBox} className="relative min-h-0 flex-1">
             <VncView interactive={interact || mine} quality={prefs.vncQuality} onStatus={setVnc} control={control} />
             {/* Chart controls: always reachable with one thumb, never hover-dependent. */}
-            <div className="absolute right-2 top-2 z-10 flex flex-col gap-2">
+            <div className={cx("absolute right-2 top-2 z-10 gap-2", shortChart ? "grid grid-cols-2" : "flex flex-col")}>
               <ChartBtn label="Zoom in" onClick={() => zoom(2)} disabled={state?.bridge.state !== "connected"}>
                 <Plus size={20} />
               </ChartBtn>

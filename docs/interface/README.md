@@ -10,6 +10,10 @@ Raspberry Pi next to them, works without internet and changes nothing in the exi
 > **Status:** v0.1 for evaluation aboard. Read-only: James does not control equipment,
 > autopilot or the anchor alarm. It is a supplementary display, not a certified primary
 > navigation instrument.
+>
+> The experimental **Navigation view** (`experiments.navigation`, off by default) is the one
+> place where James can act in OpenCPN (draw routes, move the chart, save weather routes, and —
+> only on OpenCPN ≥ 5.10 with an extra opt-in — activate a route). It never controls the autopilot.
 
 | Document | What it covers |
 | --- | --- |
@@ -20,6 +24,7 @@ Raspberry Pi next to them, works without internet and changes nothing in the exi
 | [ROADMAP.md](ROADMAP.md) | What comes next |
 | [LICENSES.md](LICENSES.md) | Dependency and licence inventory |
 | [TEST-REPORT.md](TEST-REPORT.md) | What was tested against which real services, resource measurements, known limitations |
+| [NAVIGATION-EXPERIMENT.md](NAVIGATION-EXPERIMENT.md) | Experimental Navigation view (off by default): OpenCPN touch layer, bridge plugin, capability matrix, safety model, install and rollback |
 
 ## What it does
 

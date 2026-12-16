@@ -186,6 +186,25 @@ On a **separate** helm tablet or screen, open `/helm?kiosk=1` (immersive Helm Mo
 navigation chrome). Do not run the kiosk on the Pi's own desktop with the OpenCPN chart: it
 would show the desktop inside itself.
 
+## Optional: experimental Navigation view
+
+Off by default and not needed for anything above. It adds a touch layer over OpenCPN (routes,
+start/stop confirmation, weather-routing assistant) and needs the `james_bridge_pi` OpenCPN
+plugin, shipped as source in `opencpn-bridge/`. Install, token, configuration and rollback are
+in [NAVIGATION-EXPERIMENT.md](NAVIGATION-EXPERIMENT.md) §4–6. In short:
+
+```bash
+sudo apt install build-essential cmake libwxgtk3.2-dev
+(cd opencpn-bridge && sudo -u pi ./install.sh)      # then enable it in OpenCPN → Options → Plugins
+sudo cat /home/pi/.opencpn/plugins/james_bridge/token | $J set-opencpn-token
+# james.config.json: "experiments": {"navigation": true}, "opencpn": {"bridge": {"enabled": true, …}}
+sudo systemctl restart james-interface
+```
+
+Rollback: set `experiments.navigation` back to `false` and restart James; remove the plugin
+with `sudo -u pi ./install.sh --uninstall` in `opencpn-bridge/` and restart OpenCPN. Keep
+`opencpn.navigationCommands` at `"disabled"` on the boat.
+
 ## Upgrade, rollback, removal
 
 ```bash

@@ -83,6 +83,42 @@ authentication failure from the deliberate wrong VNC password, and a few "upstre
 reconnects right after it — TigerVNC refuses new connections for a short time after a failed
 password (its blacklist); James retried with backoff and connected.
 
+## Experimental Navigation view (2026-12-16)
+
+Bench: OpenCPN **5.8.4** (Ubuntu package) with the `james_bridge_pi` plugin built from this
+repository, on Xvfb 1280×800 + openbox, x0tigervnc + websockify as above, a small NMEA 0183
+simulator (RMC/position at 6 kn into OpenCPN over UDP); James built from source with
+`experiments.navigation: true`, `navigationCommands: "disabled"`, REST disabled. Playwright
+Chromium with **iPhone 14** and **iPad Pro 11 landscape** device emulation. Bench-only change to
+OpenCPN: `GRIBDirectory` set in `opencpn.conf`. No autopilot or NMEA output connection existed.
+
+Automated: 218 tests in 20 files pass (38 new for the experiment: parsers, controller against a
+mock bridge and mock REST server, HTTP/stream API, shared helpers); typecheck and lint pass.
+
+| Scenario | How | Result |
+| --- | --- | --- |
+| Flag off | API test | `/api/v1/opencpn/*` 404, no Nav tab, no bridge traffic — pass |
+| Draw route on phone | E2E: New route → 3 taps on the chart → Undo → Finish | Undo confirmed ("2 left"); OpenCPN lists a new 2-point route — pass (twice, also after the button layout fix) |
+| Start navigation (5.8) | E2E iPad: Start → confirm → instructions; then "Activate" in OpenCPN's own menu | James shows "Navigation active" only after OpenCPN reported it; BTW/DTW/XTE equal OpenCPN's "This Leg" panel — pass |
+| Stop navigation | E2E: Stop → confirm → instructions; "Deactivate" in OpenCPN | State cleared on `OCPN_RTE_DEACTIVATED`; route still listed — pass |
+| Route ends by arrival | Simulated vessel reached the last waypoint | `OCPN_RTE_ENDED`; strip back to "No active route" — pass |
+| Weather wizard | E2E phone: plan → conditions → data checks → calculate (fallback) → review → save | Checks from real files; review 102.1 NM / 7 h 40 min; saved once, not active — pass. **Weather Routing plugin not installed**: boat, polar, configuration and exported route are plugin-format files written for the bench; GRIB2 generated synthetically |
+| Missing GRIB / polar, GRIB not covering area or time, no wind, old forecast | Unit tests (`planChecks`) | `fail`/`warn` with the reason — pass (not shown on the bench UI) |
+| Failed calculation | — | The plugin reports no failure to James; the review step only shows routes the plugin exported, so a failed run shows nothing new. **Not tested** with the real plugin |
+| Two devices | E2E iPad + iPhone | Phone sees "iPad … is drawing a route", New route disabled; lock released on finish — pass |
+| OpenCPN unavailable | E2E: OpenCPN killed | "OpenCPN not reachable" within seconds; values shown as stale, nothing invented — pass |
+| OpenCPN restart | E2E: OpenCPN restarted | Bridge reconnects, restart recorded, no command sent — pass |
+| noVNC disconnected | E2E: websockify killed and restarted | "Disconnected" status, navigation strip keeps working from the bridge, chart reconnects by itself — pass |
+| James restart with an active route | Bench: James killed and started | Active route shown from OpenCPN; James log shows no command — pass |
+| State changed outside James | All activation/deactivation above was done in OpenCPN | James followed — pass |
+| Connection lost during activation | Unit tests (mock REST: reply lost, read-back) | `unknown` with current state, never `confirmed` without read-back — pass (mock only) |
+| Orientation change | E2E: iPhone 390×844 → 844×390 + `orientationchange` | VNC stays connected, canvas rescales, strip intact — pass; chart small in phone landscape |
+| Background / reopen | `pageshow`/`visibilitychange` handlers | **Not tested** (no Safari/iOS) |
+
+Not validated for the experiment: iOS/iPadOS hardware and Safari, OpenCPN 5.10+/5.12 and its
+REST server (mock only), the real Weather Routing plugin calculation, the Raspberry Pi, real
+GPS/NMEA 2000 data. Details and the capability matrix: [NAVIGATION-EXPERIMENT.md](NAVIGATION-EXPERIMENT.md).
+
 ## Resource usage (bench, x86_64)
 
 | Situation | James CPU | James RSS |
