@@ -104,7 +104,7 @@ async function runCommand(cmd: string): Promise<number> {
       let token: string;
       if (src) {
         token = fs.readFileSync(src, "utf8").trim();
-      } else token = (await askHidden("OpenCPN bridge token (from ~/.opencpn/plugins/james_bridge/token): ")).trim();
+      } else token = (await askHidden("OpenCPN bridge token (from <OpenCPN data dir>/plugins/james_bridge/token): ")).trim();
       if (!/^[A-Za-z0-9]{32,200}$/.test(token)) return fail("That does not look like a bridge token (32+ letters/digits).");
       updateSecrets(file, { opencpnBridgeToken: token });
       process.stdout.write(`Saved to ${file} (mode 600). Restart James to apply.\n`);

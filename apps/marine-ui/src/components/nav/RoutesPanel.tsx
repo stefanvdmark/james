@@ -45,7 +45,7 @@ export function RoutesPanel({
         <ul className="-mx-1 divide-y divide-border/60">
           {sorted.map((r) => (
             <li key={r.guid}>
-              <button type="button" onClick={() => onSelect(r.guid)} className="flex min-h-14 w-full items-center gap-3 rounded-lg px-1 py-2 text-left active:bg-muted">
+              <button type="button" data-guid={r.guid} onClick={() => onSelect(r.guid)} className="flex min-h-14 w-full items-center gap-3 rounded-lg px-1 py-2 text-left active:bg-muted">
                 <span className={r.active ? "text-ok" : "text-muted-foreground"}>{r.weatherRouting ? <CloudSun size={20} /> : <RouteIcon size={20} />}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{routeTitle(r)}</span>
@@ -85,6 +85,7 @@ function RouteDetail({ state, route, onBack }: { state: NavigationState; route: 
   const otherActive = state.active && !active ? state.active : null;
   const awaiting = state.pending && (state.pending.op === "nav.activate" || state.pending.op === "nav.deactivate") ? state.pending.op : null;
   const activateCap = state.capabilities.find((c) => c.id === "nav.activate");
+  const deactivateCap = state.capabilities.find((c) => c.id === "nav.deactivate");
   useEffect(() => setResult(null), [route.guid]);
   // A fallback instruction is resolved by OpenCPN's own read-back, nothing else.
   const waitedFor = result?.data?.awaiting as string | undefined;
@@ -140,7 +141,12 @@ function RouteDetail({ state, route, onBack }: { state: NavigationState; route: 
             <p>
               {route.pointCount} points, {fmtNm(route.distanceNm)}. OpenCPN chooses the first waypoint (it may start from the nearest point).
             </p>
-            {otherActive && <p className="text-warn">“{otherActive.routeName || "Another route"}” is active now; OpenCPN replaces it.</p>}
+            {otherActive &&
+              (activateCap?.status === "available" ? (
+                <p className="text-warn">“{otherActive.routeName || "Another route"}” is active now. Stop it first: James does not replace an active route.</p>
+              ) : (
+                <p className="text-warn">“{otherActive.routeName || "Another route"}” is active now; OpenCPN replaces it when you activate this one.</p>
+              ))}
             <p>
               An active route makes OpenCPN send steering data (RMB/APB/XTE) on its configured NMEA outputs. James never sends autopilot commands; make sure no autopilot is set to follow OpenCPN unless you intend it.
             </p>
@@ -153,14 +159,15 @@ function RouteDetail({ state, route, onBack }: { state: NavigationState; route: 
           <ConfirmBox
             danger
             title="Stop navigation?"
-            confirmLabel="Stop navigation"
+            confirmLabel={deactivateCap?.status === "available" ? "Stop navigation" : "Show me how"}
             onCancel={() => setConfirm(null)}
             onConfirm={async () => {
-              setResult(await navCommand("nav.deactivate", {}, { confirm: true }), "deactivate");
+              setResult(await navCommand("nav.deactivate", { guid: route.guid }, { confirm: true }), "deactivate");
               setConfirm(null);
             }}
           >
-            <p>The route stays saved in OpenCPN. OpenCPN stops sending steering data for it.</p>
+            <p>The route stays saved in OpenCPN. OpenCPN stops sending steering data for it; an autopilot following OpenCPN loses its track.</p>
+            {deactivateCap?.status !== "available" && <p>{deactivateCap?.detail}</p>}
           </ConfirmBox>
         </div>
       )}

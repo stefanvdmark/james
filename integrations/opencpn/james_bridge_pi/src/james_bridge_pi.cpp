@@ -156,7 +156,7 @@ void FreeRouteEx(std::unique_ptr<PlugIn_Route_Ex> &r) {
 }  // namespace
 
 james_bridge_pi::james_bridge_pi(void *ppimgr)
-    : opencpn_plugin_117(ppimgr), m_alive(std::make_shared<std::atomic<bool>>(false)), m_bitmap(32, 32) {}
+    : opencpn_plugin_121(ppimgr), m_alive(std::make_shared<std::atomic<bool>>(false)), m_bitmap(32, 32) {}
 
 james_bridge_pi::~james_bridge_pi() { DeInit(); }
 
@@ -193,6 +193,10 @@ int james_bridge_pi::Init(void) {
     if (p > 1024 && p < 65536) m_port = p;
   }
 
+  // OpenCPN 5.14+ host API (route creation, activation, follow mode).
+  m_host_api = std::shared_ptr<HostApi>(GetHostApi().release());
+  if (!Api()) wxLogMessage("james_bridge_pi: OpenCPN host API 1.21 not available; route commands disabled");
+
   *m_alive = true;
   m_server = std::make_unique<jb::HttpServer>(m_port, [this](const HttpRequest &r) { return Handle(r); });
   m_server_error = m_server->Start();
@@ -214,7 +218,7 @@ bool james_bridge_pi::DeInit(void) {
 }
 
 int james_bridge_pi::GetAPIVersionMajor() { return 1; }
-int james_bridge_pi::GetAPIVersionMinor() { return 17; }
+int james_bridge_pi::GetAPIVersionMinor() { return 21; }
 int james_bridge_pi::GetPlugInVersionMajor() { return JAMES_BRIDGE_VERSION_MAJOR; }
 int james_bridge_pi::GetPlugInVersionMinor() { return JAMES_BRIDGE_VERSION_MINOR; }
 int james_bridge_pi::GetPlugInVersionPatch() { return JAMES_BRIDGE_VERSION_PATCH; }
@@ -226,8 +230,9 @@ wxString james_bridge_pi::GetCommonName() { return "James Bridge"; }
 wxString james_bridge_pi::GetShortDescription() { return "Local bridge between OpenCPN and the James marine interface"; }
 wxString james_bridge_pi::GetLongDescription() {
   return "Lets the James marine interface (by Rumbline) read OpenCPN routes, the active route "
-         "and waypoint, and route events over an authenticated loopback-only connection. It never "
-         "activates routes, steers, or sends NMEA.";
+         "and waypoint, and route events, start and finish route drawing and move the chart, over an "
+         "authenticated loopback-only connection. Route activation from James is off unless enabled "
+         "in the plugin's data directory. It never steers and never sends NMEA itself.";
 }
 
 // --- callbacks from OpenCPN (GUI thread) ---------------------------------
@@ -253,6 +258,27 @@ void james_bridge_pi::SetCurrentViewPort(PlugIn_ViewPort &vp) {
 void james_bridge_pi::SetPluginMessage(wxString &message_id, wxString &message_body) {
   std::string id = U8(message_id);
   if (id.rfind("OCPN_RTE_", 0) == 0 || id.rfind("OCPN_WPT_", 0) == 0) PushEvent(id, U8(message_body));
+}
+
+void james_bridge_pi::UpdateFollowState(int canvas_index, bool state) {
+  PushEvent("JAMES_FOLLOW", "{\"canvas\":" + std::to_string(canvas_index) + ",\"follow\":" + B(state) + "}");
+}
+
+HostApi121 *james_bridge_pi::Api() { return m_host_api ? dynamic_cast<HostApi121 *>(m_host_api.get()) : nullptr; }
+
+int james_bridge_pi::CanvasIndex() {
+  wxWindow *focus = PluginGetFocusCanvas();
+  for (int i = 0; focus && i < GetCanvasCount(); i++)
+    if (GetCanvasByIndex(i) == focus) return i;
+  return 0;
+}
+
+bool james_bridge_pi::NavigationCommandsEnabled() {
+  std::ifstream f(m_data_dir + "/navigation-commands");
+  std::string line;
+  if (!f || !std::getline(f, line)) return false;
+  while (!line.empty() && (line.back() == '\n' || line.back() == '\r' || line.back() == ' ')) line.pop_back();
+  return line == "enabled";
 }
 
 void james_bridge_pi::PushEvent(const std::string &id, const std::string &body) {
@@ -333,6 +359,19 @@ HttpResponse james_bridge_pi::Handle(const HttpRequest &req) {
     return OnGui([this, name] { return ShowWindow(name); });
   }
   if (post && p == "/v1/routes/import") return OnGui([this, req] { return ImportRoute(req); }, 5000);
+  if (post && p == "/v1/route-creation/start") return OnGui([this] { return RouteCreation(true); });
+  if (post && p == "/v1/route-creation/finish") return OnGui([this] { return RouteCreation(false); }, 5000);
+  if (post && (p == "/v1/navigation/activate" || p == "/v1/navigation/deactivate")) {
+    std::string guid = req.Param("guid");
+    if (guid.empty() || guid.size() > 64) return Error(400, "bad_request", "guid is required.");
+    bool activate = p == "/v1/navigation/activate";
+    return OnGui([this, guid, activate] { return SetNavigation(guid, activate); }, 5000);
+  }
+  if (post && p == "/v1/canvas/follow") {
+    std::string e = req.Param("enable");
+    if (e != "0" && e != "1") return Error(400, "bad_request", "enable must be 0 or 1.");
+    return OnGui([this, e] { return SetFollow(e == "1"); });
+  }
 
   if (!get && !post) return Error(405, "method_not_allowed", "Method not allowed.");
   return Error(404, "not_found", "Unknown endpoint.");
@@ -347,7 +386,12 @@ HttpResponse james_bridge_pi::Status() {
   wxTopLevelWindow *focus_tlw = focus ? wxDynamicCast(wxGetTopLevelParent(focus), wxTopLevelWindow) : nullptr;
   wxWindow *canvas0 = GetCanvasByIndex(0);
   wxTopLevelWindow *main = canvas0 ? wxDynamicCast(wxGetTopLevelParent(canvas0), wxTopLevelWindow) : nullptr;
-  o << "{\"bridge\":{\"name\":\"james_bridge_pi\",\"version\":" << Q(JAMES_BRIDGE_VERSION) << ",\"api\":\"1.17\"},"
+  HostApi121 *api = Api();
+  int canvas = CanvasIndex();
+  o << "{\"bridge\":{\"name\":\"james_bridge_pi\",\"version\":" << Q(JAMES_BRIDGE_VERSION) << ",\"api\":\"1.21\"},"
+    << "\"features\":{\"routeCreation\":" << B(api != nullptr) << ",\"navigation\":" << B(api != nullptr)
+    << ",\"navigationCommandsEnabled\":" << B(api != nullptr && NavigationCommandsEnabled()) << ",\"follow\":true},"
+    << "\"routeBeingCreated\":" << B(api && api->IsRouteBeingCreated(canvas)) << ",\"follow\":" << B(PluginGetFollowMode(canvas)) << ","
     << "\"instance\":" << Q(m_instance) << ",\"startedAt\":" << m_started_at << ",\"now\":" << NowMs() << ","
     << "\"opencpn\":{\"mainWindowTitle\":" << (main ? Q(U8(main->GetTitle())) : "null")
     << ",\"shuttingDown\":" << B(ShuttingDown()) << ",\"canvasCount\":" << GetCanvasCount()
@@ -444,10 +488,13 @@ HttpResponse james_bridge_pi::Navigation() {
   std::string route = U8(GetActiveRouteGUID());
   std::string wpt = U8(GetActiveWaypointGUID());
   wxArrayString guids = GetRouteGUIDArray();
+  bool follow = PluginGetFollowMode(CanvasIndex());
+  HostApi121 *api = Api();
+  bool creating = api && api->IsRouteBeingCreated(CanvasIndex());
   std::ostringstream o;
   std::lock_guard<std::mutex> lock(m_mutex);
   o << "{\"instance\":" << Q(m_instance) << ",\"activeRouteGuid\":" << Q(route) << ",\"activeWaypointGuid\":" << Q(wpt)
-    << ",\"routeCount\":" << guids.GetCount() << ",\"fix\":" << FixJson() << ",\"leg\":" << LegJson() << ",\"viewport\":" << ViewportJson()
+    << ",\"routeCount\":" << guids.GetCount() << ",\"follow\":" << B(follow) << ",\"routeBeingCreated\":" << B(creating) << ",\"fix\":" << FixJson() << ",\"leg\":" << LegJson() << ",\"viewport\":" << ViewportJson()
     << ",\"eventSeq\":" << m_seq << ",\"now\":" << NowMs() << "}";
   return Json(200, o.str());
 }
@@ -598,6 +645,54 @@ HttpResponse james_bridge_pi::ImportRoute(const HttpRequest &req) {
   std::string read_back = RouteJson(wguid, false);
   if (read_back.empty()) return Error(500, "not_verified", "The route was submitted but OpenCPN does not list it.");
   return Json(200, "{\"imported\":true,\"route\":" + read_back + "}");
+}
+
+HttpResponse james_bridge_pi::RouteCreation(bool start) {
+  HostApi121 *api = Api();
+  if (!api) return Error(501, "unsupported", "Route creation through the plugin needs OpenCPN 5.14 or later.");
+  if (wxDialog *modal = OpenModalDialog())
+    return Error(409, "modal_dialog_open", "A blocking OpenCPN dialog is open: " + U8(modal->GetTitle()));
+  int canvas = CanvasIndex();
+  if (start) {
+    if (api->IsRouteBeingCreated(canvas)) return Error(409, "already_creating", "A route is already being drawn in OpenCPN.");
+    wxString rv = api->RouteCreatePI(canvas, true);
+    if (rv != "0") return Error(503, "no_canvas", "OpenCPN did not start route creation.");
+    return Json(200, "{\"started\":true,\"canvas\":" + std::to_string(canvas) + "}");
+  }
+  // FinishRoute keeps routes with two or more points and deletes shorter ones before it returns,
+  // but returns the GUID either way: read the route back to tell which happened.
+  wxString guid = api->RouteCreatePI(canvas, false);
+  std::string route = guid.IsEmpty() ? std::string() : RouteJson(guid, false);
+  return Json(200, "{\"finished\":true,\"guid\":" + Q(U8(guid)) + ",\"saved\":" + B(!route.empty()) +
+                       ",\"route\":" + (route.empty() ? std::string("null") : route) + "}");
+}
+
+HttpResponse james_bridge_pi::SetNavigation(const std::string &guid, bool activate) {
+  HostApi121 *api = Api();
+  if (!api) return Error(501, "unsupported", "Route activation through the plugin needs OpenCPN 5.14 or later.");
+  if (!NavigationCommandsEnabled())
+    return Error(403, "navigation_commands_disabled",
+                 "Route activation from James is not enabled in the OpenCPN bridge (navigation-commands file).");
+  wxString wguid = wxString::FromUTF8(guid.c_str());
+  if (GetRouteGUIDArray().Index(wguid) == wxNOT_FOUND) return Error(404, "not_found", "OpenCPN has no route with this GUID.");
+  if (activate) {
+    api->ActivateRoutePI(wguid, true);
+  } else {
+    // Only stop the route the caller saw as active, never a different one.
+    if (GetActiveRouteGUID() != wguid) return Error(409, "not_active", "That route is not the active route.");
+    api->ActivateRoutePI(wguid, false);
+  }
+  bool active = api->IsRouteActive(wguid);
+  std::ostringstream o;
+  o << "{\"requested\":true,\"active\":" << B(active) << ",\"activeRouteGuid\":" << Q(U8(GetActiveRouteGUID()))
+    << ",\"activeWaypointGuid\":" << Q(U8(GetActiveWaypointGUID())) << "}";
+  return Json(200, o.str());
+}
+
+HttpResponse james_bridge_pi::SetFollow(bool enable) {
+  int canvas = CanvasIndex();
+  PluginSetFollowMode(canvas, enable);
+  return Json(200, "{\"follow\":" + B(PluginGetFollowMode(canvas)) + ",\"canvas\":" + std::to_string(canvas) + "}");
 }
 
 std::vector<std::string> james_bridge_pi::DirsFor(const std::string &kind) {

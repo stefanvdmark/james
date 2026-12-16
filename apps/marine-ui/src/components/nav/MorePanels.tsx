@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Crosshair, Eye, FileText, Hand, Monitor, Minus, Plus, Unplug } from "lucide-react";
+import { Crosshair, Eye, FileText, Hand, Monitor, Minus, Navigation2, Plus, Unplug } from "lucide-react";
 import type { NavCommandResult, NavigationState } from "@james/marine";
 import { distanceNm } from "@james/marine";
 import { fmtDeg, fmtLatLon, fmtNm, navCommand } from "../../lib/navigation";
@@ -77,6 +77,11 @@ export function ChartPanel({ state, vnc, interact, setInteract }: { state: Navig
           <Crosshair size={16} /> Vessel
         </ActionButton>
       </div>
+      {state.capabilities.find((c) => c.id === "chart.follow")?.status === "available" && (
+        <ActionButton className="min-h-12 w-full" variant={state.follow ? "primary" : "outline"} onRun={() => run(navCommand("chart.follow", { enable: !state.follow }))}>
+          <Navigation2 size={16} /> {state.follow === null ? "Follow vessel: unknown" : state.follow ? "Following the vessel (tap to stop)" : "Follow the vessel"}
+        </ActionButton>
+      )}
       {result && <ResultNote result={result} onDismiss={() => setResult(null)} />}
       <Button className="min-h-12 w-full" variant={interact ? "primary" : "outline"} onClick={() => setInteract(!interact)}>
         <Hand size={16} /> {interact ? "Chart touch goes to OpenCPN (tap to lock)" : "Chart is locked (tap to interact)"}
@@ -94,7 +99,7 @@ export function ChartPanel({ state, vnc, interact, setInteract }: { state: Navig
         </Row>
       </dl>
       <p className="text-xs text-muted-foreground">
-        The picture is OpenCPN's own screen. A connected picture does not prove the chart is current; navigation figures above come from OpenCPN through the bridge with their own age. Follow mode: use OpenCPN's follow button (not exposed to plugins in OpenCPN 5.8).
+        The picture is OpenCPN's own screen. A connected picture does not prove the chart is current; navigation figures above come from OpenCPN through the bridge with their own age. Follow mode is OpenCPN's own setting (James can switch it with OpenCPN 5.14 and bridge 0.2; otherwise use OpenCPN's follow button).
       </p>
       <Button className="min-h-11 w-full" onClick={() => navigate("/apps/desktop")}>
         <Monitor size={16} /> Advanced Desktop

@@ -5,10 +5,15 @@
  *
  * Copyright (C) 2026 Rumbline. GPL-2.0-or-later, see ../LICENSE.
  *
+ * Requires OpenCPN 5.14 or later (plugin API 1.21, HostApi121).
+ *
  * Safety boundaries (by design, not configuration):
  *  - binds 127.0.0.1 only and requires a Bearer token;
- *  - never activates or deactivates routes, never advances waypoints,
- *    never sends NMEA or talks to an autopilot;
+ *  - route activation/deactivation only through OpenCPN's own
+ *    ActivateRoutePI, only when the boat owner has enabled it in the plugin's
+ *    data directory (file "navigation-commands" containing "enabled"), and
+ *    always verified in the same call; never advances waypoints, never sends
+ *    NMEA itself and never talks to an autopilot;
  *  - no generic key/mouse injection and no shell execution;
  *  - window actions are limited to showing/raising dialogs that already
  *    exist, matched against an allowlist of titles;
@@ -30,9 +35,9 @@
 #include "http_server.h"
 
 #define JAMES_BRIDGE_VERSION_MAJOR 0
-#define JAMES_BRIDGE_VERSION_MINOR 1
+#define JAMES_BRIDGE_VERSION_MINOR 2
 #define JAMES_BRIDGE_VERSION_PATCH 0
-#define JAMES_BRIDGE_VERSION "0.1.0"
+#define JAMES_BRIDGE_VERSION "0.2.0"
 
 struct BridgeEvent {
   long long seq;
@@ -41,7 +46,7 @@ struct BridgeEvent {
   std::string body;  // raw message body (JSON text from OpenCPN), sent as a string
 };
 
-class james_bridge_pi : public opencpn_plugin_117 {
+class james_bridge_pi : public opencpn_plugin_121 {
 public:
   explicit james_bridge_pi(void *ppimgr);
   ~james_bridge_pi() override;
@@ -66,6 +71,7 @@ public:
   void SetActiveLegInfo(Plugin_Active_Leg_Info &leg_info) override;
   void SetCurrentViewPort(PlugIn_ViewPort &vp) override;
   void SetPluginMessage(wxString &message_id, wxString &message_body) override;
+  void UpdateFollowState(int canvas_index, bool state) override;
 
 private:
   jb::HttpResponse Handle(const jb::HttpRequest &req);
@@ -84,6 +90,9 @@ private:
   jb::HttpResponse Jump(double lat, double lon, double ppm);
   jb::HttpResponse ShowWindow(const std::string &name);
   jb::HttpResponse ImportRoute(const jb::HttpRequest &req);
+  jb::HttpResponse RouteCreation(bool start);
+  jb::HttpResponse SetNavigation(const std::string &guid, bool activate);
+  jb::HttpResponse SetFollow(bool enable);
   jb::HttpResponse ListFiles(const std::string &kind);
   jb::HttpResponse GetFile(const std::string &kind, const std::string &name);
   jb::HttpResponse LogTail(int lines);  // worker thread
@@ -93,6 +102,12 @@ private:
   std::string LegJson();
   std::string ViewportJson();
   std::vector<std::string> DirsFor(const std::string &kind);
+  /** OpenCPN's HostApi121 (5.14+), or nullptr. */
+  HostApi121 *Api();
+  /** Index of the canvas with focus, else 0. */
+  int CanvasIndex();
+  /** The owner's opt-in for route activation (re-read on every request). */
+  bool NavigationCommandsEnabled();
 
   std::shared_ptr<std::atomic<bool>> m_alive;
   std::unique_ptr<jb::HttpServer> m_server;
@@ -103,6 +118,7 @@ private:
   long long m_started_at = 0;
   int m_port = 8091;
   wxBitmap m_bitmap;
+  std::shared_ptr<HostApi> m_host_api;
 
   std::mutex m_mutex;  // guards everything below
   PlugIn_Position_Fix_Ex m_fix{};

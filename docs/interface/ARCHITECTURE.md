@@ -84,8 +84,10 @@ destination comes from the server's configuration file.
   3 s, navigation 1 s while a Navigation client is connected (5 s otherwise), routes 15 s (faster
   while something changes) and a long-poll of OpenCPN's route events. It keeps one shared
   `NavigationState`, detects OpenCPN restarts, owns the per-device route-drawing lock and runs
-  commands with read-back confirmation. `OpenCpnRest` talks to OpenCPN ≥ 5.10's REST server
-  (pinned certificate, PIN pairing) for route activation only. `weather.ts`/`grib.ts`/`gpx.ts`
+  commands with read-back confirmation, using the bridge's 5.14 calls (route mode, follow,
+  activation) when its `features` say they exist and older mechanisms otherwise. `OpenCpnRest`
+  talks to OpenCPN ≥ 5.10's REST server (pinned certificate, PIN pairing) for route activation
+  only, when the bridge cannot. `weather.ts`/`grib.ts`/`gpx.ts`
   read the Weather Routing and GRIB plugins' own files (through the bridge) for checks and
   results. See [NAVIGATION-EXPERIMENT.md](NAVIGATION-EXPERIMENT.md).
 
@@ -142,7 +144,7 @@ upstream sample ──► adapter: interpret (SI, status ok/unavailable/invalid)
 | Clickjacking / injection | CSP `default-src 'self'`, `script-src 'self'`, `frame-ancestors 'self'`, `frame-src` limited to configured iframe apps; `X-Frame-Options: SAMEORIGIN`; `nosniff` |
 | Process privileges | Dedicated `james-interface` system user; systemd hardening (`ProtectSystem=strict`, no capabilities, `NoNewPrivileges`, `PrivateDevices`, write access only to its state directory); no shell execution, no Docker access |
 | Equipment / navigation safety | No control code paths (Signal K: subscribe only; HA: allowlisted read messages); no autopilot; anchor alarm display only; demo data in separate hubs, never published |
-| Navigation experiment (off by default) | Browser never reaches OpenCPN directly; bridge loopback-only, token in secrets, browser origins refused; three allowlisted keys only for the drawing-lock holder after verified chart focus; activation/deactivation need confirmation and are confirmed only by read-back; route activation from James additionally needs OpenCPN ≥ 5.10 REST pairing and `navigationCommands: "enabled"`; never any autopilot command |
+| Navigation experiment (off by default) | Browser never reaches OpenCPN directly; bridge loopback-only, token in secrets, browser origins refused; allowlisted keys only for the drawing-lock holder after verified chart focus (with the 5.14 bridge only Ctrl+Z); activation/deactivation need confirmation and are confirmed only by read-back; route activation from James additionally needs two opt-ins (`navigationCommands: "enabled"` and the plugin's `navigation-commands` file; or REST pairing on 5.10+), never replaces an active route; never any autopilot command |
 | Shared desktop | View-only by default; interactive mode is explicit and labelled "input goes to the shared boat desktop"; James never launches, closes or rearranges applications |
 
 VNC shares the whole desktop: James cannot isolate the OpenCPN window. The Helm view shows the
@@ -164,7 +166,8 @@ sees and controls.
   frame-blocking headers (checked on Signal K 2.38), so they can be shown inside James. Home
   Assistant and the Signal K admin open in a new tab; James does not strip upstream headers.
 - **No database.** Two small JSON files are enough for mode and layouts.
-- **OpenCPN through a plugin, not screen automation.** OpenCPN 5.8 has no external API; a
-  small loopback plugin gives exact state and chart moves. Keys are sent only where OpenCPN has
-  no API (route drawing) and only after the plugin confirms focus. No OpenCPN fork.
+- **OpenCPN through a plugin, not screen automation.** OpenCPN has no external API for state;
+  a small loopback plugin gives exact state, chart moves and (5.14 API) route mode, follow and
+  route activation. A key is sent only where OpenCPN has no API (undo last route point) and
+  only after the plugin confirms focus. No OpenCPN fork.
 - **Polling-free UI.** Data arrives by WebSocket; health and app status poll slowly (5–30 s).

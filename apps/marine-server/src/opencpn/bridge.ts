@@ -26,7 +26,12 @@ export interface BridgeWindow {
   active: boolean;
 }
 export interface BridgeStatus {
-  bridge: { name: string; version: string; api: string; port: number };
+  bridge: { name: string; version: string; api: string; port?: number };
+  /** Bridge ≥ 0.2 (OpenCPN ≥ 5.14); absent on older bridges. */
+  features?: { routeCreation: boolean; navigation: boolean; navigationCommandsEnabled: boolean; follow: boolean };
+  /** True once OpenCPN has a route under construction (after the first point). */
+  routeBeingCreated?: boolean;
+  follow?: boolean;
   instance: string;
   startedAt: number;
   now: number;
@@ -72,6 +77,9 @@ export interface BridgeNavigation {
   activeRouteGuid: string | null;
   activeWaypointGuid: string | null;
   routeCount: number;
+  /** Bridge ≥ 0.2 only. */
+  follow?: boolean;
+  routeBeingCreated?: boolean;
   fix: null | { lat: number; lon: number; cog: number | null; sog: number | null; var: number | null; hdt: number | null; fixTime: number | null; nSats: number | null; receivedAt: number };
   leg: null | { xte: number | null; btw: number | null; dtw: number | null; waypointName: string; arrival: boolean; receivedAt: number };
   viewport: null | { clat: number; clon: number; ppm: number; rotation: number; chartScale: number; width: number; height: number; receivedAt: number };

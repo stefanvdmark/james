@@ -142,11 +142,23 @@ export interface NavEvent {
   text: string;
 }
 
+/** What the connected james_bridge_pi can do (bridge ≥ 0.2 on OpenCPN ≥ 5.14). */
+export interface BridgeFeatures {
+  /** Start/finish route drawing through OpenCPN's plugin API (no keyboard shortcuts). */
+  routeCreation: boolean;
+  /** Activate/deactivate routes through OpenCPN's plugin API. */
+  navigation: boolean;
+  /** The boat owner's opt-in inside the plugin (file "navigation-commands"). */
+  navigationCommandsEnabled: boolean;
+  /** Read and set the chart's follow-vessel mode. */
+  follow: boolean;
+}
+
 export interface NavigationState {
   enabled: boolean;
   serverTime: number;
   navigationCommands: "disabled" | "enabled";
-  bridge: { state: BridgeLinkState; detail: string | null; version: string | null; instance: string | null; lastOkAt: number | null };
+  bridge: { state: BridgeLinkState; detail: string | null; version: string | null; instance: string | null; lastOkAt: number | null; features: BridgeFeatures | null };
   rest: { state: RestLinkState; detail: string | null; version: string | null };
   opencpn: {
     /** null = unknown (no bridge). */
@@ -166,6 +178,8 @@ export interface NavigationState {
   leg: NavLeg | null;
   fix: NavFix | null;
   viewport: NavViewport | null;
+  /** OpenCPN's follow-vessel mode for the chart, null when unknown. */
+  follow: boolean | null;
   routeCreation: RouteCreationState;
   events: NavEvent[];
   pending: null | { op: string; startedAt: number; holder: string | null };
@@ -186,6 +200,8 @@ export type NavCommandOp =
   | "routeCreation.begin"
   | "routeCreation.takeOver"
   | "routeCreation.release"
+  | "routeCreation.finish"
+  | "chart.follow"
   | "nav.activate"
   | "nav.deactivate"
   | "window.show"
@@ -206,7 +222,7 @@ export interface NavCommand {
   args?: Record<string, unknown>;
 }
 
-/** Keys the browser may send to OpenCPN, each tied to a verified 5.8.4 shortcut. */
+/** Keys the browser may send to OpenCPN, each tied to a shortcut verified on 5.8.4 (undo also on 5.14.2). With the 5.14 bridge only route.undoPoint is used. */
 export type NavKeyAction = "route.start" | "route.finish" | "route.undoPoint";
 
 /** X11 keysyms the browser sends for each action (noVNC sendKey); modifiers are pressed around the key. */

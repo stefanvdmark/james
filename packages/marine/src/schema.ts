@@ -292,7 +292,7 @@ export const SecretsSchema = z.object({
   passwordHash: z.string().max(400).optional(),
   signalkToken: z.string().max(4000).optional(),
   homeassistantToken: z.string().max(4000).optional(),
-  /** Token of the james_bridge_pi OpenCPN plugin (from ~/.opencpn/plugins/james_bridge/token). */
+  /** Token of the james_bridge_pi OpenCPN plugin (from ~/.var/app/org.opencpn.OpenCPN/config/opencpn/plugins/james_bridge/token for the Flatpak, ~/.opencpn/... otherwise). */
   opencpnBridgeToken: z.string().min(32).max(200).optional(),
 });
 export type Secrets = z.infer<typeof SecretsSchema>;

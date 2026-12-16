@@ -80,18 +80,23 @@ and origin rules as the rest of the API. Background: [NAVIGATION-EXPERIMENT.md](
 
 | Method | Path | Body | Response |
 | --- | --- | --- | --- |
-| GET | `/api/v1/opencpn/state` | — | `NavigationState`: `bridge` / `rest` link states, `opencpn` (version, instance, `restartedAt`), `fix` (with `fixTime`, `receivedAt`), `viewport`, `routes` (with points), `active` (route and waypoint GUIDs, only as OpenCPN reports them), `leg` (BTW, DTW, XTE from OpenCPN), `creation` (drawing lock holder), `pending` (awaited activation/deactivation), `capabilities`, recent `events`, `serverTime` |
+| GET | `/api/v1/opencpn/state` | — | `NavigationState`: `bridge` (link state, version, `features`: `routeCreation`, `navigation`, `navigationCommandsEnabled`, `follow` — `null` for an old bridge) / `rest` link states, `follow` (OpenCPN's follow mode, `null` if unknown), `opencpn` (version, instance, `restartedAt`), `fix` (with `fixTime`, `receivedAt`), `viewport`, `routes` (with points), `active` (route and waypoint GUIDs, only as OpenCPN reports them), `leg` (BTW, DTW, XTE from OpenCPN), `creation` (drawing lock holder), `pending` (awaited activation/deactivation), `capabilities`, recent `events`, `serverTime` |
 | POST | `/api/v1/opencpn/command` | `{ op, requestId, clientId, clientLabel?, confirm?, args? }` | `NavCommandResult` `{ outcome, message, data? }`, outcome `confirmed` (read back from OpenCPN) · `requested` (sent, not yet visible) · `ready` (keys may be sent now) · `fallback` (do it in OpenCPN; James will confirm) · `failed` · `unknown` (no reply; check OpenCPN). 400 on a malformed command |
 | GET | `/api/v1/opencpn/weather` | — | `WeatherOverview`: GRIB inventory, boats, polars, plugin positions/configurations, exported weather routes; 503 when the bridge is unreachable |
 | POST | `/api/v1/opencpn/weather/check` | `{ from:{lat,lon,label?}, to, departure (ms), expectedSpeedKn, preset? }` | `{ checks: [{ id, label, state: ok\|warn\|fail\|unknown, detail }], overview }` |
 | GET | `/api/v1/opencpn/log` | — | `{ lines }` — tail of `opencpn.log` |
 
 Command ops: `chart.zoom {factor}`, `chart.centerVessel`, `chart.jumpTo {lat, lon}`,
-`route.show {guid}`, `routeCreation.begin`, `routeCreation.takeOver`, `routeCreation.release`,
+`chart.follow {enable}` (5.14 bridge), `route.show {guid}`, `routeCreation.begin` (with the
+5.14 bridge it puts OpenCPN in route mode and answers `requested`; with an old bridge it answers
+`ready` for the Ctrl+R key), `routeCreation.finish` (5.14 bridge: ends route mode and reports
+saved / discarded / no route), `routeCreation.takeOver`, `routeCreation.release`,
 `input.prepare {key}` / `input.sent {key}` (key `route.start` · `route.finish` ·
 `route.undoPoint`; only for the device holding the drawing lock; the keys themselves travel over
-that device's own VNC connection), `nav.activate {guid}` and `nav.deactivate` (both need
-`confirm: true`), `window.show {name: weather_routing|grib|route_manager}`,
+that device's own VNC connection; with the 5.14 bridge only `route.undoPoint` is used),
+`nav.activate {guid}` and `nav.deactivate {guid?}` (both need `confirm: true`; activation is
+refused while another route is active, deactivation only acts on the given/seen active route;
+which mechanism is used is in `capabilities["nav.activate"]`), `window.show {name: weather_routing|grib|route_manager}`,
 `weather.saveRoute {file}`, `rest.requestPin`, `rest.confirmPin {pin}`, `rest.forget`.
 A repeated `requestId` from the same `clientId` returns the first result without running the
 command again; activation, deactivation, saving and drawing start are single-flight.

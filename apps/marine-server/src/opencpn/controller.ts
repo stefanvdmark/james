@@ -5,9 +5,16 @@
  * from OpenCPN, and every command result says whether it was confirmed by a
  * read-back, merely requested, or has to be done in OpenCPN's own UI.
  *
+ * Mechanisms, best first: the bridge's OpenCPN 5.14 plugin API (route drawing,
+ * activation, follow mode), OpenCPN's REST server (activation, 5.10+), verified
+ * keyboard shortcuts through the user's own noVNC connection (route drawing on
+ * older OpenCPN, undo), and guided steps in OpenCPN's own UI.
+ *
  * Safety rules enforced here:
  *  - route activation only on an explicit, confirmed request; never after a
- *    reconnect, never automatically from weather routing;
+ *    reconnect, never automatically from weather routing; from James only when
+ *    both opencpn.navigationCommands and the bridge's own opt-in allow it, and
+ *    never silently replacing another active route;
  *  - "active" is only reported when OpenCPN reports the route active;
  *  - no deactivation on browser disconnect;
  *  - keyboard input only for allowlisted shortcuts, only after the bridge has
@@ -127,6 +134,7 @@ export class NavigationController {
       version: null,
       instance: null,
       lastOkAt: null,
+      features: null,
     };
     const r = o.config.opencpn.rest;
     this.rest = o.rest !== undefined ? o.rest : r.enabled ? new OpenCpnRest(r.url, r.source, o.dataDir) : null;
@@ -223,6 +231,7 @@ export class NavigationController {
     const s = await this.bridge!.status();
     this.linkOk(s.instance);
     this.bridgeState.version = s.bridge.version;
+    this.bridgeState.features = s.features ?? null;
     const prevFocus = this.status?.opencpn.canvasHasFocus;
     this.status = s;
     if (this.creation.phase === "drawing" && prevFocus && !s.opencpn.canvasHasFocus) {
@@ -378,12 +387,31 @@ export class NavigationController {
         : null,
       leg: activeGuid && n?.leg ? { xteNm: n.leg.xte, btwDeg: n.leg.btw, dtwNm: n.leg.dtw, waypointName: n.leg.waypointName, arrival: n.leg.arrival, receivedAt: n.leg.receivedAt } : null,
       fix: n?.fix ? { lat: n.fix.lat, lon: n.fix.lon, sogKn: n.fix.sog, cogDeg: n.fix.cog, receivedAt: n.fix.receivedAt, fixTime: n.fix.fixTime || null } : null,
+      follow: connected ? (n?.follow ?? this.status?.follow ?? null) : null,
       viewport: n?.viewport ? { clat: n.viewport.clat, clon: n.viewport.clon, ppm: n.viewport.ppm, width: n.viewport.width, height: n.viewport.height, rotation: n.viewport.rotation } : null,
       routeCreation: { ...this.creation },
       events: [...this.events],
       pending: this.pending ?? (this.awaiting ? { op: this.awaiting.kind === "activate" ? "nav.activate" : "nav.deactivate", startedAt: this.awaiting.until - AWAIT_NATIVE_MS, holder: null } : null),
       capabilities: this.capabilities(),
     };
+  }
+
+  private bridgeNavigation(): { ok: boolean; why: string } {
+    if (this.o.config.opencpn.navigationCommands !== "enabled") return { ok: false, why: "Route activation from James is disabled in the configuration (opencpn.navigationCommands)." };
+    const f = this.bridgeState.features;
+    if (!f?.navigation) return { ok: false, why: "The OpenCPN bridge cannot activate routes (needs OpenCPN 5.14 and bridge 0.2)." };
+    if (!f.navigationCommandsEnabled) return { ok: false, why: "Route activation is not enabled in the OpenCPN bridge (its navigation-commands file)." };
+    return { ok: true, why: "" };
+  }
+
+  /** Which mechanism James would use to activate a route right now. */
+  private activation(): { via: "bridge" | "rest" | null; why: string } {
+    const b = this.bridgeNavigation();
+    if (b.ok) return { via: "bridge", why: "" };
+    const r = this.restActivation();
+    if (r.ok) return { via: "rest", why: "" };
+    // Explain the most relevant blocker: the bridge on OpenCPN 5.14+, otherwise REST.
+    return { via: null, why: this.bridgeState.features?.navigation || this.o.config.opencpn.navigationCommands !== "enabled" ? b.why : r.why };
   }
 
   private restActivation(): { ok: boolean; why: string } {
@@ -398,21 +426,35 @@ export class NavigationController {
     const br = this.bridgeState.state === "connected";
     const brWhy = br ? "" : `Needs the OpenCPN bridge (${this.bridgeState.state.replace("_", " ")}).`;
     const c = (id: NavCapability["id"], label: string, mechanism: NavCapability["mechanism"], status: NavCapability["status"], detail: string): NavCapability => ({ id, label, mechanism, status, detail });
-    const act = this.restActivation();
+    const f = br ? this.bridgeState.features : null;
+    const act = this.activation();
+    const deact = this.bridgeNavigation();
     return [
       c("chart.view", "Chart view", "native-ui", "available", "OpenCPN's chart through the shared noVNC connection."),
       c("chart.zoom", "Zoom", br ? "bridge" : "native-ui", br ? "available" : "fallback", br ? "CanvasJumpToPosition through the bridge; read back from the viewport." : "Pinch or use OpenCPN's zoom buttons in the chart."),
       c("chart.center", "Center on vessel", br ? "bridge" : "native-ui", br ? "available" : "fallback", br ? "Jumps to OpenCPN's own position fix." : brWhy),
-      c("chart.follow", "Follow vessel", "native-ui", "fallback", "OpenCPN 5.8 does not expose follow mode to plugins; use OpenCPN's follow button."),
+      f?.follow
+        ? c("chart.follow", "Follow vessel", "bridge", "available", "OpenCPN's follow mode through the plugin API; read back.")
+        : c("chart.follow", "Follow vessel", "native-ui", "fallback", "This OpenCPN/bridge does not expose follow mode; use OpenCPN's follow button."),
       c("routes.list", "Routes", "bridge", br ? "available" : "unavailable", br ? "Read from OpenCPN's route list." : brWhy),
-      c("routes.create", "Create route", "keyboard", br ? "available" : "unavailable", br ? "Ctrl+R after the bridge verifies chart focus; tap points in the chart." : brWhy),
-      c("routes.undoPoint", "Undo last point", "keyboard", br ? "available" : "unavailable", "Ctrl+Z during route creation (verified on OpenCPN 5.8.4)."),
-      c("routes.finish", "Finish route", "keyboard", br ? "available" : "unavailable", "Escape. OpenCPN keeps routes with two or more points."),
+      f?.routeCreation
+        ? c("routes.create", "Create route", "bridge", "available", "OpenCPN's own route tool started through the plugin API (5.14+); tap points in the chart.")
+        : c("routes.create", "Create route", "keyboard", br ? "available" : "unavailable", br ? "Ctrl+R after the bridge verifies chart focus; tap points in the chart." : brWhy),
+      c("routes.undoPoint", "Undo last point", "keyboard", br ? "available" : "unavailable", "Ctrl+Z (OpenCPN's undo) after chart focus is verified; only once a point exists; confirmed by a lower point count."),
+      f?.routeCreation
+        ? c("routes.finish", "Finish route", "bridge", "available", "OpenCPN's FinishRoute through the plugin API; saved (two or more points) or discarded is read back.")
+        : c("routes.finish", "Finish route", "keyboard", br ? "available" : "unavailable", "Escape. OpenCPN keeps routes with two or more points."),
       c("routes.cancel", "Cancel route", "none", "unavailable", "OpenCPN has no cancel for route creation; finish it and delete the route in OpenCPN's Route Manager."),
       c("routes.show", "Show route on chart", "bridge", br ? "available" : "unavailable", br ? "Fits the route into the chart view." : brWhy),
       c("nav.state", "Navigation status", "bridge", br ? "available" : "unavailable", br ? "Active route, waypoint and leg data as OpenCPN reports them." : brWhy),
-      c("nav.activate", "Start navigation", act.ok ? "opencpn-rest" : "native-ui", act.ok && br ? "available" : br ? "fallback" : "unavailable", act.ok ? "OpenCPN REST activate-route, confirmed by bridge read-back." : `${act.why} Activate in OpenCPN; James confirms it.`),
-      c("nav.deactivate", "Stop navigation", "native-ui", br ? "fallback" : "unavailable", "No OpenCPN interface can deactivate a route; deactivate it in OpenCPN. James confirms it. The route stays saved."),
+      act.via === "bridge"
+        ? c("nav.activate", "Start navigation", "bridge", br ? "available" : "unavailable", "OpenCPN's ActivateRoutePI through the plugin, after confirmation; confirmed by read-back.")
+        : act.via === "rest"
+          ? c("nav.activate", "Start navigation", "opencpn-rest", br ? "available" : "unavailable", "OpenCPN REST activate-route, confirmed by bridge read-back.")
+          : c("nav.activate", "Start navigation", "native-ui", br ? "fallback" : "unavailable", `${act.why} Activate in OpenCPN; James confirms it.`),
+      deact.ok
+        ? c("nav.deactivate", "Stop navigation", "bridge", br ? "available" : "unavailable", "OpenCPN's ActivateRoutePI (deactivate) through the plugin, after confirmation; confirmed by read-back. The route stays saved.")
+        : c("nav.deactivate", "Stop navigation", "native-ui", br ? "fallback" : "unavailable", `${f?.navigation ? deact.why : "This OpenCPN has no interface to deactivate a route from outside."} Deactivate it in OpenCPN; James confirms it. The route stays saved.`),
       c("weather.open", "Open Weather Routing", br ? "bridge" : "native-ui", "fallback", "The plugin creates its window on first use: tap its toolbar button in OpenCPN once; afterwards James can bring it forward."),
       c("weather.plan", "Plan check", "james", br ? "available" : "unavailable", "Checks GRIB coverage, boat/polar files and position from the plugins' own files."),
       c("weather.calculate", "Calculate", "native-ui", "fallback", "The plugin has no remote interface; press Compute in its window. Progress is shown by the plugin only."),
@@ -528,6 +570,10 @@ export class NavigationController {
         if (this.creation.phase !== "idle") this.endCreation("unknown", "Released without Finish. If OpenCPN is still in route mode, press Finish or Escape in OpenCPN.");
         return { outcome: "confirmed", message: "Released." };
       }
+      case "routeCreation.finish":
+        return this.finishCreation(cmd);
+      case "chart.follow":
+        return this.setFollow(a.enable === true || a.enable === 1 || a.enable === "1");
       case "input.prepare":
         return this.prepareKey(cmd);
       case "input.sent":
@@ -616,6 +662,20 @@ export class NavigationController {
     }
     const fresh = await b.routes(false);
     this.creationBaseline = new Set(fresh.routes.map((r) => r.guid));
+    if (this.bridgeState.features?.routeCreation) {
+      // OpenCPN 5.14+: start OpenCPN's own route tool through the plugin API, no keyboard needed.
+      try {
+        await b.post("/v1/route-creation/start");
+      } catch (err) {
+        if (err instanceof BridgeError && (err.code === "modal_dialog_open" || err.code === "already_creating")) return { outcome: "failed", message: err.message };
+        throw err;
+      }
+      const now = this.clock();
+      this.creation = { phase: "starting", holder: cmd.clientLabel ?? "James", holderId: cmd.clientId, startedAt: now, routeGuid: null, pointCount: 0, lastResult: this.creation.lastResult };
+      this.creationTouched = now;
+      this.addNote(`${this.creation.holder} started drawing a route.`);
+      return { outcome: "requested", message: "OpenCPN is in route mode. Tap the chart to place points; the first point confirms it." };
+    }
     const focus = await this.ensureCanvasFocus();
     if (!focus.ok) return { outcome: "failed", message: focus.message };
     const now = this.clock();
@@ -679,6 +739,49 @@ export class NavigationController {
     return { outcome: "unknown", message: "Could not confirm that route mode ended." };
   }
 
+  /** Finish route drawing through the plugin API (OpenCPN 5.14+) and read back what OpenCPN kept. */
+  private async finishCreation(cmd: NavCommand): Promise<NavCommandResult> {
+    const b = this.requireBridge();
+    if (this.creation.phase === "idle") return { outcome: "failed", message: "No route is being drawn." };
+    if (this.creation.holderId !== cmd.clientId) return { outcome: "failed", message: `${this.creation.holder ?? "Another device"} is drawing this route.` };
+    if (!this.bridgeState.features?.routeCreation) return { outcome: "failed", message: "This OpenCPN bridge cannot finish routes; use Finish (Escape)." };
+    this.creation = { ...this.creation, phase: "finishing" };
+    this.changed();
+    let r: { finished: boolean; guid: string; saved: boolean; route: BridgeRoute | null };
+    try {
+      r = await b.post("/v1/route-creation/finish");
+    } catch (err) {
+      this.endCreation("unknown", "The finish request got no answer; check OpenCPN's route list.");
+      if (err instanceof BridgeError && err.kind !== "timeout" && err.kind !== "unreachable") return { outcome: "failed", message: err.message };
+      return { outcome: "unknown", message: "OpenCPN did not answer; the route may or may not have been finished. Check the route list." };
+    }
+    const fresh = await b.routes(true);
+    this.routes = fresh.routes.map(toNavRoute);
+    this.routesAt = this.clock();
+    const route = r.guid ? fresh.routes.find((x) => x.guid === r.guid) : undefined;
+    if (r.saved && route) {
+      this.endCreation("saved", `OpenCPN lists ${route.name ? `"${route.name}"` : "the new route"} with ${route.pointCount} points.`);
+      return { outcome: "confirmed", message: `Route finished: OpenCPN lists it with ${route.pointCount} points.`, data: { guid: route.guid } };
+    }
+    if (r.guid) {
+      this.endCreation("discarded", "OpenCPN discarded the route (fewer than two points).");
+      return { outcome: "confirmed", message: "OpenCPN discarded the route (fewer than two points)." };
+    }
+    this.endCreation("discarded", "No points were placed, so OpenCPN created no route.");
+    return { outcome: "confirmed", message: "Route mode ended; no route was created." };
+  }
+
+  private async setFollow(enable: boolean): Promise<NavCommandResult> {
+    const b = this.requireBridge();
+    if (!this.bridgeState.features?.follow) return { outcome: "failed", message: "This OpenCPN bridge cannot change follow mode; use OpenCPN's follow button." };
+    await b.post("/v1/canvas/follow", { enable: enable ? 1 : 0 });
+    const n = await b.navigation();
+    this.nav = n;
+    this.changed();
+    if (n.follow === enable) return { outcome: "confirmed", message: enable ? "OpenCPN follows the vessel." : "Follow mode is off." };
+    return { outcome: "unknown", message: "OpenCPN does not report the follow mode as requested." };
+  }
+
   // --- navigation --------------------------------------------------------------
 
   private async activate(cmd: NavCommand): Promise<NavCommandResult> {
@@ -691,8 +794,14 @@ export class NavigationController {
     if (!route) return { outcome: "failed", message: "OpenCPN does not list that route." };
     if (route.pointCount < 2) return { outcome: "failed", message: "The route needs at least two points." };
     if (nz(fresh.activeRouteGuid) === guid) return { outcome: "confirmed", message: `${route.name || "Route"} is already active in OpenCPN.` };
-    const can = this.restActivation();
-    if (!can.ok) {
+    const can = this.activation();
+    const other = nz(fresh.activeRouteGuid);
+    if (can.via && other) {
+      const name = fresh.routes.find((r) => r.guid === other)?.name;
+      return { outcome: "failed", message: `${name ? `“${name}”` : "Another route"} is active in OpenCPN. Stop it first; James does not replace an active route.` };
+    }
+    if (can.via === "bridge") return this.activateViaBridge(b, guid, route.name, cmd);
+    if (!can.via) {
       this.awaiting = { kind: "activate", guid, until: this.clock() + AWAIT_NATIVE_MS };
       return {
         outcome: "fallback",
@@ -740,6 +849,36 @@ export class NavigationController {
     }
   }
 
+  private async activateViaBridge(b: BridgeClient, guid: string, name: string, cmd: NavCommand): Promise<NavCommandResult> {
+    this.pending = { op: "nav.activate", startedAt: this.clock(), holder: cmd.clientLabel ?? null };
+    this.changed();
+    try {
+      try {
+        await b.post("/v1/navigation/activate", { guid });
+      } catch (err) {
+        if (err instanceof BridgeError && (err.kind === "timeout" || err.kind === "unreachable")) {
+          // A lost reply does not mean nothing happened: read back before answering.
+          const after = await b.navigation().catch(() => null);
+          if (after && nz(after.activeRouteGuid) === guid) return { outcome: "confirmed", message: `OpenCPN reports ${name || "the route"} active.` };
+          return { outcome: "unknown", message: "OpenCPN did not answer; the route may or may not be active. Check the status before trying again." };
+        }
+        if (err instanceof BridgeError && err.code === "navigation_commands_disabled") void this.pollStatus().catch(() => undefined);
+        throw err;
+      }
+      const n = await b.navigation();
+      this.nav = n;
+      this.routesDirty = true;
+      if (nz(n.activeRouteGuid) === guid) {
+        this.log.info({ area: "opencpn", op: "nav.activate", route: guid, via: "bridge" }, "Route activated (confirmed by OpenCPN)");
+        return { outcome: "confirmed", message: `Navigation active: OpenCPN reports ${name || "the route"} active.` };
+      }
+      return { outcome: "unknown", message: "OpenCPN accepted the request but does not report the route as active. Check OpenCPN before trying again." };
+    } finally {
+      this.pending = null;
+      this.changed();
+    }
+  }
+
   private async deactivate(cmd: NavCommand): Promise<NavCommandResult> {
     const b = this.requireBridge();
     if (!cmd.confirm) return { outcome: "failed", message: "Stopping navigation needs explicit confirmation." };
@@ -747,10 +886,40 @@ export class NavigationController {
     this.nav = n;
     const guid = nz(n.activeRouteGuid);
     if (!guid) return { outcome: "confirmed", message: "OpenCPN reports no active route." };
+    // Only stop the route the user saw as active.
+    const seen = typeof cmd.args?.guid === "string" ? cmd.args.guid : null;
+    if (seen && seen !== guid) return { outcome: "failed", message: "A different route is active now in OpenCPN; check the status and try again." };
+    if (this.bridgeNavigation().ok) {
+      this.pending = { op: "nav.deactivate", startedAt: this.clock(), holder: cmd.clientLabel ?? null };
+      this.changed();
+      try {
+        try {
+          await b.post("/v1/navigation/deactivate", { guid });
+        } catch (err) {
+          if (err instanceof BridgeError && (err.kind === "timeout" || err.kind === "unreachable")) {
+            const after = await b.navigation().catch(() => null);
+            if (after && !nz(after.activeRouteGuid)) return { outcome: "confirmed", message: "OpenCPN reports no active route. The route stays saved." };
+            return { outcome: "unknown", message: "OpenCPN did not answer; navigation may still be active. Check the status before trying again." };
+          }
+          throw err;
+        }
+        const after = await b.navigation();
+        this.nav = after;
+        this.routesDirty = true;
+        if (nz(after.activeRouteGuid) !== guid) {
+          this.log.info({ area: "opencpn", op: "nav.deactivate", route: guid, via: "bridge" }, "Route deactivated (confirmed by OpenCPN)");
+          return { outcome: "confirmed", message: "Navigation stopped: OpenCPN reports no active route. The route stays saved." };
+        }
+        return { outcome: "unknown", message: "OpenCPN still reports the route as active. Check OpenCPN." };
+      } finally {
+        this.pending = null;
+        this.changed();
+      }
+    }
     this.awaiting = { kind: "deactivate", guid, until: this.clock() + AWAIT_NATIVE_MS };
     return {
       outcome: "fallback",
-      message: "OpenCPN offers no interface to stop navigation from outside. Stop it in OpenCPN; James confirms it here. The route stays saved.",
+      message: `${this.bridgeState.features?.navigation ? this.bridgeNavigation().why : "This OpenCPN offers no interface to stop navigation from outside."} Stop it in OpenCPN; James confirms it here. The route stays saved.`,
       instructions: [
         "Open the Advanced Desktop view (or use the chart here in interactive mode).",
         "Long-press or right-click the active route on the chart.",

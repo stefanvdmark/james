@@ -194,16 +194,24 @@ plugin, shipped as source in `opencpn-bridge/`. Install, token, configuration an
 in [NAVIGATION-EXPERIMENT.md](NAVIGATION-EXPERIMENT.md) §4–6. In short:
 
 ```bash
-sudo apt install build-essential cmake libwxgtk3.2-dev
-(cd opencpn-bridge && sudo -u pi ./install.sh)      # then enable it in OpenCPN → Options → Plugins
-sudo cat /home/pi/.opencpn/plugins/james_bridge/token | $J set-opencpn-token
+# Flatpak OpenCPN 5.14 (Flathub): build tools once, then build inside the OpenCPN Flatpak
+sudo -u pi flatpak install --user flathub org.freedesktop.Sdk//25.08   # or system-wide, as OpenCPN is installed
+(cd opencpn-bridge && sudo -u pi ./install.sh --flatpak)  # then enable it in OpenCPN → Options → Plugins
+sudo cat /home/pi/.var/app/org.opencpn.OpenCPN/config/opencpn/plugins/james_bridge/token | $J set-opencpn-token
+# (apt OpenCPN 5.14+: apt install build-essential cmake libwxgtk3.2-dev; ./install.sh --native;
+#  token in /home/pi/.opencpn/plugins/james_bridge/token)
 # james.config.json: "experiments": {"navigation": true}, "opencpn": {"bridge": {"enabled": true, …}}
 sudo systemctl restart james-interface
 ```
 
+The bridge needs OpenCPN 5.14 or newer. The Flatpak build path is untested on real hardware;
+see NAVIGATION-EXPERIMENT.md §9.
+
 Rollback: set `experiments.navigation` back to `false` and restart James; remove the plugin
 with `sudo -u pi ./install.sh --uninstall` in `opencpn-bridge/` and restart OpenCPN. Keep
-`opencpn.navigationCommands` at `"disabled"` on the boat.
+`opencpn.navigationCommands` at `"disabled"` (and do not create the plugin's
+`navigation-commands` file) on the boat until route activation has been checked against the
+autopilot setup.
 
 ## Upgrade, rollback, removal
 

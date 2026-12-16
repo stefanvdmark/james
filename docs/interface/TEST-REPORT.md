@@ -115,9 +115,41 @@ mock bridge and mock REST server, HTTP/stream API, shared helpers); typecheck an
 | Orientation change | E2E: iPhone 390×844 → 844×390 + `orientationchange` | VNC stays connected, canvas rescales, strip intact — pass; chart small in phone landscape |
 | Background / reopen | `pageshow`/`visibilitychange` handlers | **Not tested** (no Safari/iOS) |
 
-Not validated for the experiment: iOS/iPadOS hardware and Safari, OpenCPN 5.10+/5.12 and its
+Not validated for the experiment: iOS/iPadOS hardware and Safari, OpenCPN's
 REST server (mock only), the real Weather Routing plugin calculation, the Raspberry Pi, real
 GPS/NMEA 2000 data. Details and the capability matrix: [NAVIGATION-EXPERIMENT.md](NAVIGATION-EXPERIMENT.md).
+
+## Navigation view on OpenCPN 5.14.2 (2026-12-16)
+
+Bench: OpenCPN **5.14.2** built from source at commit `bd6986a` (the commit the Flathub
+5.14.2 manifest builds), installed natively to `/opt` and run on the same Xvfb/TigerVNC/
+websockify bench — **not** the Flatpak itself (Flathub is not reachable from the bench). Bridge
+**0.2.0** built against that header. OpenCPN's first-run licence dialog was accepted once; it
+then migrated the bench's routes into `navobj.db`. The only data connection is the NMEA
+simulator, **input only** — no output, so an active route could not reach any autopilot.
+Bench-only opt-ins for this run: the plugin's `navigation-commands` file and
+`navigationCommands: "enabled"`. Default configuration keeps both off.
+
+Automated: 225 tests in 20 files pass (7 new for the 5.14 bridge: route mode without keys,
+discarded/empty routes, two opt-ins, no replacing of an active route, deactivating only the
+seen route, lost reply read back, follow; plus the old bridge's fallbacks); typecheck and lint pass.
+
+| Scenario | How | Result |
+| --- | --- | --- |
+| Plugin loads | OpenCPN log, `/v1/status` | "james_bridge_pi 0.2.0: listening", `api 1.21`, all features; activation opt-in reported `false` until the file exists — pass |
+| Capabilities | `/api/v1/opencpn/state` | zoom/center/follow/create/finish/show via bridge; undo via key; activate/deactivate "fallback" until both opt-ins are set, then "bridge" — pass |
+| Draw route on phone | E2E iPhone: New route → 3 taps → Undo → Finish | Route mode through `RouteCreatePI` (no Ctrl+R/Escape sent); undo confirmed ("2 left"); "OpenCPN lists the new route with 2 points" — pass |
+| Start navigation | E2E iPad: Routes → route → Start → confirm | "Navigation active: OpenCPN reports the route active"; strip BTW 293°, DTW 3.25 NM, XTE 0.00 R equal OpenCPN's "This Leg" panel; no pending state left — pass |
+| Stop navigation | E2E iPad: strip Stop → confirm | Confirmed; OpenCPN reports no active route; route still listed — pass |
+| Follow mode | E2E iPad: Chart → Follow the vessel → tap again | `follow` true, then false, each read back from OpenCPN — pass |
+| Weather wizard | E2E phone, with an unsaved plugin-format export | Checks, review (102.1 NM / 7 h 40 min), saved as a 4-point route, not active — pass. The already-imported export was shown as "Saved in OpenCPN" after 5.14's database migration — correct |
+| Two devices | E2E iPad + iPhone | Lock shown on the phone, New route disabled; released 0.2 s after Finish — pass (test script fixed: it waited on two matching elements) |
+| OpenCPN killed / restarted, VNC proxy restarted | E2E | "OpenCPN not reachable", restart recorded, no command sent, chart reconnects — pass |
+| Orientation change | E2E iPhone portrait → landscape | VNC stays connected, strip intact — pass |
+| Flatpak install path | `install.sh` with a stand-in `flatpak` command | Detects Flatpak, refuses to guess when apt and Flatpak OpenCPN both exist, stops with the SDK install command when the SDK is missing, builds via `flatpak run --devel`, installs to `~/.var/app/org.opencpn.OpenCPN/lib/opencpn/`, edits `opencpn.conf` only while OpenCPN is closed — pass (**script logic only**) |
+
+Not validated on 5.14: the real Flatpak build and plugin load, the Raspberry Pi, iOS hardware,
+the real Weather Routing plugin, an autopilot setup (deliberately absent).
 
 ## Resource usage (bench, x86_64)
 

@@ -116,6 +116,13 @@ export function NavigationPage() {
         message: "The chart display is not connected.",
       });
     const r = await navCommand("routeCreation.begin");
+    if (r.outcome === "requested" || r.outcome === "confirmed") {
+      // OpenCPN 5.14+: the bridge started OpenCPN's route tool; no key needed.
+      setToast(r);
+      setInteract(true);
+      if (!wide) setPanel(null);
+      return;
+    }
     if (r.outcome !== "ready") return setToast(r);
     if (!control.current?.sendShortcut(NAV_KEYS["route.start"])) {
       await navCommand("routeCreation.release");
@@ -129,7 +136,21 @@ export function NavigationPage() {
     if (!wide) setPanel(null);
   };
 
+  const finishedRoute = (s: NavCommandResult) => {
+    if (s.outcome !== "confirmed") return;
+    setInteract(false);
+    if (typeof s.data?.guid === "string") {
+      setSelected(s.data.guid);
+      setPanel("routes");
+    }
+  };
+
   const sendKey = async (key: NavKeyAction) => {
+    if (key === "route.finish" && state?.capabilities.find((c) => c.id === "routes.finish")?.mechanism === "bridge") {
+      const s = await navCommand("routeCreation.finish");
+      setToast(s);
+      return finishedRoute(s);
+    }
     const r = await navCommand("input.prepare", { key });
     if (r.outcome !== "ready") return setToast(r);
     if (!control.current?.sendShortcut(NAV_KEYS[key]))
@@ -139,13 +160,7 @@ export function NavigationPage() {
       });
     const s = await navCommand("input.sent", { key });
     setToast(s);
-    if (key === "route.finish" && s.outcome === "confirmed") {
-      setInteract(false);
-      if (typeof s.data?.guid === "string") {
-        setSelected(s.data.guid);
-        setPanel("routes");
-      }
-    }
+    if (key === "route.finish") finishedRoute(s);
   };
 
   const zoom = async (factor: number) => {
