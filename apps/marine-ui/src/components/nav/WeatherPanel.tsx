@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { CheckCircle2, CircleHelp, CloudSun, ExternalLink, RefreshCw, Save, TriangleAlert, XCircle } from "lucide-react";
 import {
   WEATHER_PRESET_FIELDS,
@@ -254,10 +254,11 @@ export function WeatherPanel({ state }: { state: NavigationState }) {
 }
 
 function PlaceSelect({ label, value, onChange, places, allowManual }: { label: string; value: string; onChange: (v: string) => void; places: Place[]; allowManual?: boolean }) {
+  const id = useId();
   return (
-    <label className="block text-xs text-muted-foreground">
-      {label}
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 h-11 w-full rounded-md border border-input bg-background px-2 text-base text-foreground">
+    <div className="text-xs text-muted-foreground">
+      <label htmlFor={id}>{label}</label>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 h-11 w-full rounded-md border border-input bg-background px-2 text-base text-foreground">
         <option value="">Choose…</option>
         {places.map((p) => (
           <option key={p.key} value={p.key}>
@@ -266,7 +267,7 @@ function PlaceSelect({ label, value, onChange, places, allowManual }: { label: s
         ))}
         {allowManual && <option value="manual">Enter coordinates…</option>}
       </select>
-    </label>
+    </div>
   );
 }
 

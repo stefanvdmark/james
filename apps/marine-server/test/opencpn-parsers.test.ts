@@ -74,6 +74,9 @@ describe("Weather Routing exports", () => {
     expect(p.arrival).toBe(derived);
     expect(p.warnings.join(" ")).toMatch(/not recorded/);
     expect(p.maxLegSpeedKn).toBe(7);
+    // average speed only over the timed stretch, so it matches the recorded leg speeds
+    expect(p.avgSpeedKn!).toBeGreaterThan(6.4);
+    expect(p.avgSpeedKn!).toBeLessThan(7.1);
   });
 
   it("refuses to show times when the export's times are inconsistent", () => {

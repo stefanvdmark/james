@@ -421,10 +421,13 @@ export interface PlannedWeatherRoute {
 /** Summaries derived from an exported Weather Routing GPX. */
 export function summarisePlanned(points: { lat: number; lon: number; time: number | null; legSpeedKn: number | null }[], departure: number | null) {
   const distance = routeLengthNm(points);
-  const times = points.map((p) => p.time).filter((t): t is number => t !== null && Number.isFinite(t));
-  const dep = departure ?? (times.length ? times[0]! : null);
-  const arrival = times.length > 1 ? times[times.length - 1]! : null;
+  const timed = points.map((p, i) => ({ t: p.time, i })).filter((x): x is { t: number; i: number } => x.t !== null && Number.isFinite(x.t));
+  const dep = departure ?? (timed.length ? timed[0]!.t : null);
+  const last = timed.length > 1 ? timed[timed.length - 1]! : null;
+  const arrival = last ? last.t : null;
   const durationH = dep !== null && arrival !== null && arrival > dep ? (arrival - dep) / 3600_000 : null;
+  // Average over the stretch that has times (the destination marker usually has none).
+  const timedDistance = last ? routeLengthNm(points.slice(timed[0]!.i, last.i + 1)) : null;
   let maxLeg: number | null = null;
   for (const p of points) if (p.legSpeedKn !== null && Number.isFinite(p.legSpeedKn)) maxLeg = maxLeg === null ? p.legSpeedKn : Math.max(maxLeg, p.legSpeedKn);
   return {
@@ -432,7 +435,7 @@ export function summarisePlanned(points: { lat: number; lon: number; time: numbe
     departure: dep,
     arrival,
     durationH,
-    avgSpeedKn: distance !== null && durationH ? distance / durationH : null,
+    avgSpeedKn: timedDistance !== null && durationH ? timedDistance / durationH : null,
     maxLegSpeedKn: maxLeg,
   };
 }
