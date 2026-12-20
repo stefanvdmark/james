@@ -141,16 +141,22 @@ async function internetState(cfg: Config): Promise<SystemHealth["internet"]> {
   return value;
 }
 
-export async function collectHealth(cfg: Config, extra: { version: string; clients: number }): Promise<SystemHealth> {
-  const services = await Promise.all(
-    cfg.system.services.map(async (s): Promise<ServiceCheck> => {
-      if (s.kind === "systemd" && s.unit) return { id: s.id, name: s.name, kind: "systemd", state: await systemdActive(s.unit), detail: s.unit, latencyMs: null };
-      if (s.kind === "http" && s.url) return { id: s.id, name: s.name, kind: "http", ...(await probeHttp(s.url)) };
-      if (s.kind === "tcp" && s.host && s.port) return { id: s.id, name: s.name, kind: "tcp", ...(await probeTcp(s.host, s.port)) };
-      return { id: s.id, name: s.name, kind: s.kind, state: "unknown", detail: "Incomplete probe configuration", latencyMs: null };
-    }),
-  );
-  const internet = await internetState(cfg);
+export async function collectHealth(
+  cfg: Config,
+  extra: { version: string; clients: number; services?: ServiceCheck[]; internet?: SystemHealth["internet"] },
+): Promise<SystemHealth> {
+  // When the reliability monitor runs, its latest results are reused instead of probing again.
+  const services =
+    extra.services ??
+    (await Promise.all(
+      cfg.system.services.map(async (s): Promise<ServiceCheck> => {
+        if (s.kind === "systemd" && s.unit) return { id: s.id, name: s.name, kind: "systemd", state: await systemdActive(s.unit), detail: s.unit, latencyMs: null };
+        if (s.kind === "http" && s.url) return { id: s.id, name: s.name, kind: "http", ...(await probeHttp(s.url)) };
+        if (s.kind === "tcp" && s.host && s.port) return { id: s.id, name: s.name, kind: "tcp", ...(await probeTcp(s.host, s.port)) };
+        return { id: s.id, name: s.name, kind: s.kind ?? "http", state: "unknown", detail: "See the Reliability page", latencyMs: null };
+      }),
+    ));
+  const internet = extra.internet ?? (await internetState(cfg));
   const mem = process.memoryUsage();
   const load = os.loadavg();
   return {

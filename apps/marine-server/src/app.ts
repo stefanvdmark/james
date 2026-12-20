@@ -26,6 +26,29 @@ import { collectHealth } from "./system.js";
 import { Cached, probeHttp, probeTcp } from "./probes.js";
 import { NavigationController } from "./opencpn/controller.js";
 import type { NavCommand, NavStreamMessage, WeatherPlanInput } from "@james/marine";
+import {
+  CHANNEL_KINDS,
+  EVENT_CATEGORIES,
+  HISTORY_RANGES,
+  SEVERITIES,
+  SIMULATIONS,
+  VESSEL_MODES,
+  type ChannelKind,
+  type EventCategory,
+  type HistoryRange,
+  type NotificationStreamMessage,
+  type ServiceCheck,
+  type Severity,
+  type SystemHealth,
+  type SimulationKind,
+} from "@james/marine";
+import { vesselId as resolveVesselId } from "./identity.js";
+import { EventStore } from "./notify/store.js";
+import { NotificationEngine, resolvePolicy, type ListFilter } from "./notify/engine.js";
+import { HomeAssistantNotifier, InAppChannel, plannedChannels } from "./notify/adapters.js";
+import { simulate } from "./notify/simulate.js";
+import { ReliabilityMonitor, type Readers } from "./reliability/monitor.js";
+import { Heartbeat } from "./reliability/heartbeat.js";
 
 export const VERSION = "0.3.0";
 export const SESSION_COOKIE = "james_session";
@@ -37,6 +60,12 @@ export interface AppOptions extends LoadedConfig {
   clock?: () => number;
   /** Start upstream adapters (false in tests that drive adapters manually). */
   startAdapters?: boolean;
+  /** Start the reliability monitor's timers (tests drive `monitor.tick()` themselves). */
+  startMonitoring?: boolean;
+  /** Host readers for the reliability monitor (tests). */
+  readers?: Partial<Readers>;
+  /** fetch used by notification channels and the heartbeat (tests). */
+  fetchImpl?: typeof fetch;
 }
 
 export interface JamesServer {
@@ -48,6 +77,12 @@ export interface JamesServer {
   homeassistant: HomeAssistantAdapter | null;
   vnc: VncProxy | null;
   navigation: NavigationController | null;
+  vesselId: string;
+  events: EventStore;
+  engine: NotificationEngine;
+  monitor: ReliabilityMonitor;
+  heartbeat: Heartbeat;
+  homeassistantNotifier: HomeAssistantNotifier;
   close(): Promise<void>;
 }
 
@@ -106,6 +141,46 @@ export function createJamesServer(o: AppOptions): JamesServer {
 
   // Experimental Navigation view (OpenCPN). Nothing runs unless the flag is on.
   const navigation = config.experiments.navigation ? new NavigationController({ config, secrets, dataDir: o.dataDir, log, clock }) : null;
+
+  // Reliability monitoring and the notification engine.
+  const vesselId = resolveVesselId(config.vessel.id, o.dataDir);
+  const events = new EventStore(o.dataDir, { ...config.notifications.storage, clock, log });
+  const homeassistantNotifier = new HomeAssistantNotifier({
+    url: config.homeassistant.url,
+    token: secrets.homeassistantToken ?? null,
+    enabled: config.notifications.homeassistant.enabled,
+    recipients: config.notifications.homeassistant.recipients,
+    timeoutSec: config.notifications.homeassistant.timeoutSec,
+    iosCriticalForCritical: config.notifications.homeassistant.iosCriticalForCritical,
+    log,
+    fetchImpl: o.fetchImpl,
+  });
+  const engine = new NotificationEngine({
+    store: events,
+    vesselId,
+    config: config.notifications,
+    adapters: [new InAppChannel(), homeassistantNotifier, ...plannedChannels()],
+    mode: () => store.mode.mode,
+    clock,
+    log,
+  });
+  const heartbeat: Heartbeat = new Heartbeat({
+    config: config.heartbeat,
+    token: secrets.heartbeatToken ?? null,
+    vesselId,
+    version: VERSION,
+    health: () => ({ level: monitor.overview().overall.level, activeAlarms: engine.summary().activeAlarms }),
+    clock,
+    log,
+    fetchImpl: o.fetchImpl,
+  });
+  const monitor: ReliabilityMonitor = new ReliabilityMonitor({ config, mapping, dataDir: o.dataDir, hub: live, engine, heartbeat, mode: () => store.mode.mode, version: VERSION, vesselId, clock, log, readers: o.readers });
+  const streamSenders = new Set<(m: NotificationStreamMessage) => void>();
+  engine.subscribe(() => {
+    if (!streamSenders.size) return;
+    const m: NotificationStreamMessage = { type: "notifications", summary: engine.summary() };
+    for (const send of streamSenders) send(m);
+  });
 
   let streams = 0;
 
@@ -261,7 +336,16 @@ export function createJamesServer(o: AppOptions): JamesServer {
     };
   };
 
-  const health = new Cached(5_000, () => collectHealth(config, { version: VERSION, clients: streams }));
+  const health = new Cached(5_000, (): Promise<SystemHealth> => {
+    // Reuse the monitor's latest service and internet results (no second set of probes).
+    const ov = monitor.overview();
+    const services: ServiceCheck[] | undefined = ov.lastCheckAt
+      ? ov.services.map((s) => ({ id: s.id, name: s.name, kind: "http", state: s.level === "unhealthy" ? "down" : s.level === "healthy" || s.level === "degraded" ? "up" : "unknown", detail: s.summary, latencyMs: s.responseMs }))
+      : undefined;
+    const inet = ov.connectivity.find((l) => l.id === "internet");
+    const internet = inet ? { state: inet.state === "up" || inet.state === "down" ? inet.state : inet.state === "disabled" ? ("disabled" as const) : ("unknown" as const), detail: inet.detail } : undefined;
+    return collectHealth(config, { version: VERSION, clients: streams, services, internet });
+  });
 
   // --- static files -----------------------------------------------------
 
@@ -385,6 +469,93 @@ export function createJamesServer(o: AppOptions): JamesServer {
       if (!navigation) return fail(res, 404, "not_found", "The Navigation experiment is not enabled.");
       return handleNavigation(req, res, p, method, navigation);
     }
+    if (p === "/api/v1/reliability" && method === "GET") return json(res, 200, monitor.overview());
+    if (p === "/api/v1/reliability/history" && method === "GET") {
+      const range = (url.searchParams.get("range") ?? "24h") as HistoryRange;
+      if (!HISTORY_RANGES.includes(range)) return fail(res, 400, "bad_request", "range must be 24h, 7d or 30d.");
+      return json(res, 200, monitor.historyQuery(range));
+    }
+    if (p === "/api/v1/reliability/overhead" && method === "GET") {
+      const m = process.memoryUsage();
+      return json(res, 200, { ...monitor.overhead(), eventsFileBytes: events.fileBytes(), eventsStored: events.size, eventsWrites: events.writes, rssBytes: m.rss, heapUsedBytes: m.heapUsed, uptimeSec: Math.round(process.uptime()) });
+    }
+    if ((p === "/api/v1/events" || p === "/api/v1/notifications") && method === "GET") {
+      const q = url.searchParams;
+      const list = (k: string) => (q.get(k) ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+      const filter: ListFilter = {
+        scope: p === "/api/v1/notifications" ? "notifications" : "timeline",
+        severities: list("severity").filter((x): x is Severity => (SEVERITIES as readonly string[]).includes(x)),
+        categories: list("category").filter((x): x is EventCategory => (EVENT_CATEGORIES as readonly string[]).includes(x)),
+        state: q.get("state") === "active" ? "active" : q.get("state") === "resolved" ? "resolved" : "all",
+        includeDismissed: q.get("dismissed") === "1",
+        includeSimulated: q.get("simulated") !== "0",
+        limit: Math.min(500, Math.max(1, Number(q.get("limit")) || 100)),
+        before: q.get("before") ?? undefined,
+      };
+      return json(res, 200, { events: engine.list(filter), summary: engine.summary() });
+    }
+    if (p === "/api/v1/notifications/read-all" && method === "POST") return json(res, 200, { marked: engine.markAllRead(), summary: engine.summary() });
+    if (p === "/api/v1/notifications/channels" && method === "GET") {
+      const mode = store.mode.mode;
+      return json(res, 200, {
+        channels: engine.channels(),
+        mode,
+        policies: Object.fromEntries(EVENT_CATEGORIES.map((c) => [c, resolvePolicy(config.notifications, c, mode)])),
+        modes: Object.fromEntries(VESSEL_MODES.map((m) => [m, Object.fromEntries(EVENT_CATEGORIES.map((c) => [c, resolvePolicy(config.notifications, c, m)]))])),
+        retry: config.notifications.retry,
+      });
+    }
+    if (p === "/api/v1/notifications/test" && method === "POST") {
+      const b = (await readBody(req)) as { severity?: unknown; channel?: unknown; recipient?: unknown; message?: unknown };
+      const severity = (SEVERITIES as readonly unknown[]).includes(b.severity) ? (b.severity as Severity) : "INFO";
+      const channel = (CHANNEL_KINDS as readonly unknown[]).includes(b.channel) ? (b.channel as ChannelKind) : "in_app";
+      const text = typeof b.message === "string" && b.message.trim() ? b.message.trim().slice(0, 300) : "Test notification from James.";
+      const adapter = engine.channels().find((c) => c.id === channel);
+      const recipients = channel === "in_app" ? [] : typeof b.recipient === "string" && b.recipient ? [b.recipient] : (adapter?.recipients.map((r) => r.id) ?? []);
+      if (channel !== "in_app" && adapter?.recipients.length && recipients.some((r) => !adapter.recipients.some((x) => x.id === r))) return fail(res, 400, "bad_request", "Unknown recipient.");
+      const e = engine.record({
+        dedupKey: `test:${Date.now()}`,
+        type: "test.notification",
+        category: "test",
+        severity,
+        title: "Test notification",
+        message: text,
+        source: "user.test",
+        test: true,
+        link: "/notifications",
+        context: { channel, requestedRecipient: (b.recipient as string) ?? null },
+        targets: channel === "in_app" ? [] : (recipients.length ? recipients : [null]).map((r) => ({ channel, recipient: r })),
+      });
+      // A test must show up in the Notification Center whatever the category policy says.
+      if (!e.notify) {
+        e.notify = true;
+        e.deliveries.unshift({ id: `${e.id}-in-app`, channel: "in_app", recipient: null, reason: "test", status: "delivered", attempts: 1, createdAt: e.createdAt, lastAttemptAt: e.createdAt, nextAttemptAt: null, submittedAt: e.createdAt, error: null, evidence: "stored_locally" });
+        events.put(e);
+      }
+      const settled = (await engine.settle(e.id, (config.notifications.homeassistant.timeoutSec + 2) * 1000)) ?? e;
+      log.info({ area: "notify", channel, severity }, "Test notification sent");
+      return json(res, 200, { event: settled, deliveries: settled.deliveries });
+    }
+    if (p === "/api/v1/notifications/simulate" && method === "POST") {
+      const b = (await readBody(req)) as { kind?: unknown; deliver?: unknown };
+      if (!(SIMULATIONS as readonly unknown[]).includes(b.kind)) return fail(res, 400, "bad_request", `kind must be one of ${SIMULATIONS.join(", ")}.`);
+      const svc = config.system.services.find((x) => x.monitor !== false);
+      const out = simulate(engine, b.kind as SimulationKind, { deliver: b.deliver === true, serviceName: svc?.name });
+      log.info({ area: "notify", simulation: b.kind, deliver: b.deliver === true }, "Simulation run (no real equipment or service touched)");
+      return json(res, 200, { events: out, summary: engine.summary() });
+    }
+    const nm = p.match(/^\/api\/v1\/notifications\/([0-9a-f-]{36})\/(ack|read|dismiss)$/);
+    if (nm && method === "POST") {
+      const [, id, action] = nm;
+      if (action === "dismiss") {
+        const r = engine.dismiss(id!);
+        if (!r.ok) return r.reason === "not_found" ? fail(res, 404, "not_found", "No such notification.") : fail(res, 409, "active_alarm", "An active alarm cannot be dismissed. Acknowledge it; it can be dismissed once it has cleared.");
+        return json(res, 200, { event: r.event, summary: engine.summary() });
+      }
+      const e = action === "ack" ? engine.acknowledge(id!) : engine.markRead(id!);
+      if (!e) return fail(res, 404, "not_found", "No such notification.");
+      return json(res, 200, { event: e, summary: engine.summary() });
+    }
     if (p === "/api/v1/homeassistant/entities" && method === "GET") {
       if (!homeassistant) return fail(res, 409, "not_configured", "Home Assistant is not configured.");
       try {
@@ -486,6 +657,11 @@ export function createJamesServer(o: AppOptions): JamesServer {
       const m: NavStreamMessage = { type: "opencpn", state };
       if (ws.readyState === ws.OPEN && ws.bufferedAmount < 512 * 1024) ws.send(JSON.stringify(m));
     });
+    const sendNotifications = (m: NotificationStreamMessage) => {
+      if (ws.readyState === ws.OPEN && ws.bufferedAmount < 512 * 1024) ws.send(JSON.stringify(m));
+    };
+    sendNotifications({ type: "notifications", summary: engine.summary() });
+    streamSenders.add(sendNotifications);
     const heartbeat = setInterval(() => send({ type: "heartbeat", serverTime: clock() }), 10_000);
     heartbeat.unref?.();
     ws.on("message", () => {
@@ -495,6 +671,7 @@ export function createJamesServer(o: AppOptions): JamesServer {
       streams--;
       unsubscribe();
       unsubscribeNav?.();
+      streamSenders.delete(sendNotifications);
       clearInterval(heartbeat);
     });
     ws.on("error", () => ws.terminate());
@@ -504,6 +681,11 @@ export function createJamesServer(o: AppOptions): JamesServer {
     signalk?.start();
     homeassistant?.start();
     navigation?.start();
+  }
+  monitor.start(o.startMonitoring !== false);
+  if (o.startMonitoring !== false) {
+    engine.start();
+    heartbeat.start();
   }
   const sweep = setInterval(() => sessions.sweep(), 3600_000);
   sweep.unref();
@@ -517,8 +699,17 @@ export function createJamesServer(o: AppOptions): JamesServer {
     homeassistant,
     vnc,
     navigation,
+    vesselId,
+    events,
+    engine,
+    monitor,
+    heartbeat,
+    homeassistantNotifier,
     async close() {
       clearInterval(sweep);
+      heartbeat.stop();
+      engine.stop();
+      await monitor.stop();
       await navigation?.stop();
       await signalk?.stop();
       await homeassistant?.stop();

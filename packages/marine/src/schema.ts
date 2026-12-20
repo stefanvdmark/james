@@ -6,6 +6,7 @@ import { z } from "zod";
 import { LAYOUT_SCHEMA, LAYOUT_SCHEMA_VERSION, SPLIT_PRESETS } from "./widgets.js";
 import { METRIC_BY_ID, type MetricDef } from "./metrics.js";
 import { VESSEL_MODES, type Binding } from "./model.js";
+import { EVENT_CATEGORIES, SEVERITIES } from "./reliability.js";
 
 const metricId = z.string().regex(/^[A-Za-z][A-Za-z0-9_.]{1,120}$/);
 const staleAfter = z.number().int().min(1).max(7 * 86_400);
@@ -190,22 +191,284 @@ export const AppConfigSchema = z.object({
 });
 export type AppConfig = z.infer<typeof AppConfigSchema>;
 
-export const ServiceProbeSchema = z.object({
-  id: z.string().regex(/^[a-z0-9-]{1,40}$/),
-  name: z.string().min(1).max(60),
-  kind: z.enum(["http", "tcp", "systemd"]),
-  url: httpUrl.optional(),
-  host: z.string().max(200).optional(),
-  port: z.number().int().min(1).max(65535).optional(),
-  /** systemd system unit (allowlisted by this config file only). */
-  unit: z
-    .string()
-    .regex(/^[A-Za-z0-9@._-]{1,100}\.service$/)
-    .optional(),
+const unitName = z.string().regex(/^[A-Za-z0-9@._-]{1,100}\.service$/);
+const hostName = z.string().regex(/^[A-Za-z0-9.:_-]{1,200}$/);
+const severity = z.enum(SEVERITIES);
+
+/**
+ * One read-only check of a monitored service. A service passes only when every
+ * check passes, so a running process with a dead API is reported as unhealthy.
+ *   systemd  `systemctl show` for this unit (state, start time, automatic restarts)
+ *   process  a process with this name exists (/proc/<pid>/comm, max 15 characters)
+ *   http     the URL answers below HTTP 500 within the timeout (or one of okStatus)
+ *   tcp      the port accepts a connection
+ *   mqtt     an MQTT broker answers CONNECT with CONNACK (any return code proves it works)
+ *   source   a James upstream adapter (Signal K / Home Assistant) is connected and data arrived recently
+ *   self     the James interface itself (event loop, last check cycle)
+ */
+export const CheckSpecSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("systemd"), unit: unitName }),
+  z.object({ type: z.literal("process"), name: z.string().regex(/^[A-Za-z0-9._+-]{1,15}$/) }),
+  z.object({ type: z.literal("http"), url: z.string().url().refine((u) => /^https?:\/\//.test(u), "must be http(s)"), okStatus: z.array(z.number().int().min(100).max(599)).max(10).optional() }),
+  z.object({ type: z.literal("tcp"), host: hostName, port: z.number().int().min(1).max(65535) }),
+  z.object({ type: z.literal("mqtt"), host: hostName, port: z.number().int().min(1).max(65535).default(1883) }),
+  z.object({ type: z.literal("source"), source: z.enum(["signalk", "homeassistant"]), maxSilenceSec: z.number().int().min(5).max(86_400).default(120) }),
+  z.object({ type: z.literal("self") }),
+]);
+export type CheckSpec = z.infer<typeof CheckSpecSchema>;
+
+export const ServiceProbeSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9-]{1,40}$/),
+    name: z.string().min(1).max(60),
+    /** Legacy single-check form (kept for existing configuration files). */
+    kind: z.enum(["http", "tcp", "systemd"]).optional(),
+    url: httpUrl.optional(),
+    host: z.string().max(200).optional(),
+    port: z.number().int().min(1).max(65535).optional(),
+    /** systemd system unit (allowlisted by this config file only). */
+    unit: unitName.optional(),
+    /** Read-only checks; all must pass. Overrides the legacy kind/url/unit form when present. */
+    checks: z.array(CheckSpecSchema).min(1).max(6).optional(),
+    /** Include in the Reliability dashboard and service events. */
+    monitor: z.boolean().default(true),
+    /** Severity of a failure event. */
+    severity: severity.default("WARNING"),
+    /** UI route ("/apps", "/helm") or app id to open from the dashboard. */
+    link: z.string().max(200).optional(),
+  })
+  .refine((s) => s.checks || s.kind, { message: "give either checks or kind" });
+export type ServiceProbe = z.infer<typeof ServiceProbeSchema>;
+
+const threshold = (warn: number, crit: number) => z.object({ warn: z.number().default(warn), crit: z.number().default(crit) }).prefault({});
+
+export const ReliabilitySchema = z
+  .object({
+    enabled: z.boolean().default(true),
+    /** How often system metrics and services are checked. */
+    sampleIntervalSec: z.number().int().min(15).max(900).default(60),
+    thresholds: z
+      .object({
+        cpuTempC: threshold(75, 82),
+        cpuUsagePct: threshold(90, 98),
+        memoryPct: threshold(90, 97),
+        swapPct: threshold(80, 95),
+        diskPct: threshold(85, 95),
+        nvmeTempC: threshold(70, 80),
+        /** A raised threshold alarm clears only this far below the threshold (prevents flapping). */
+        hysteresis: z.number().min(0).max(20).default(4),
+      })
+      .prefault({}),
+    /** Debounce: a condition must persist this long before an event is raised. */
+    debounceSec: z.number().int().min(0).max(3600).default(120),
+    history: z
+      .object({
+        fineStepSec: z.number().int().min(60).max(3600).default(300),
+        fineRetentionHours: z.number().int().min(24).max(168).default(48),
+        coarseStepSec: z.number().int().min(600).max(86_400).default(3600),
+        coarseRetentionDays: z.number().int().min(7).max(400).default(30),
+        /** History is written to disk this often (and at shutdown), not on every sample. */
+        persistIntervalSec: z.number().int().min(60).max(86_400).default(900),
+      })
+      .prefault({}),
+    /** NVMe controller in /sys/class/nvme to report (auto-detected when omitted). */
+    nvmeController: z.string().regex(/^nvme\d{1,2}$/).optional(),
+  })
+  .prefault({});
+
+export const ConnectivitySchema = z
+  .object({
+    lan: z.object({ enabled: z.boolean().default(true) }).prefault({}),
+    /**
+     * Internet reachability: one TCP handshake (about 0.4 KB) to the first target,
+     * the next target only if it fails. Empty targets = use system.internetProbe, or disabled.
+     */
+    internet: z
+      .object({
+        targets: z.array(z.object({ host: hostName, port: z.number().int().min(1).max(65535) })).max(4).default([]),
+        intervalSec: z.number().int().min(30).max(3600).default(300),
+        /** Faster rechecks while down, to see recovery sooner. */
+        downIntervalSec: z.number().int().min(15).max(3600).default(60),
+        timeoutMs: z.number().int().min(500).max(15_000).default(4000),
+      })
+      .prefault({}),
+    /** Additional uplinks (Starlink, cellular, Wi-Fi). Nothing is assumed to be installed. */
+    uplinks: z
+      .array(
+        z.object({
+          id: z.string().regex(/^[a-z0-9-]{1,40}$/),
+          label: z.string().min(1).max(60),
+          kind: z.enum(["cellular", "starlink", "wifi", "ethernet"]),
+          /** Network interface whose operstate is read from /sys/class/net. */
+          interface: z.string().regex(/^[A-Za-z0-9._-]{1,15}$/).optional(),
+        }),
+      )
+      .max(8)
+      .default([]),
+  })
+  .prefault({});
+
+export const BackupSchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    /**
+     * JSON written by the existing backup job when it finishes, e.g.
+     * {"lastAttemptAt":"…","lastSuccessAt":"…","result":"success","remoteVerifiedAt":"…","message":"…"}.
+     * James only reads it.
+     */
+    statusFile: z.string().max(400).optional(),
+    /** Alternatively: the newest file in this directory (matching `pattern`) counts as the last successful backup. */
+    directory: z.string().max(400).optional(),
+    pattern: z.string().max(200).optional(),
+    /** Warn when the last successful backup is older than this. */
+    maxAgeHours: z.number().min(1).max(24 * 60).default(26),
+  })
+  .prefault({});
+
+export const HeartbeatSchema = z
+  .object({
+    /** Off until an authorised receiver exists. Also needs heartbeatToken in secrets.json. */
+    enabled: z.boolean().default(false),
+    url: z.string().url().refine((u) => /^https:\/\//.test(u) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(u), "must be https (http only on loopback)").nullable().default(null),
+    intervalSec: z.number().int().min(60).max(86_400).default(900),
+    timeoutSec: z.number().int().min(2).max(60).default(15),
+    /** Set to true only after the receiver's missed-heartbeat alert has been tested end to end. */
+    receiverTested: z.boolean().default(false),
+  })
+  .prefault({});
+
+export const RulesSchema = z
+  .object({
+    /** Signal K anchor alarm notification (Hoeken's Anchor Alarm). */
+    anchor: z.object({ enabled: z.boolean().default(true) }).prefault({}),
+    /** Missing or stale GPS position while Signal K is connected. Severity depends on the vessel mode. */
+    gps: z
+      .object({
+        enabled: z.boolean().default(true),
+        metric: z.string().default("navigation.position"),
+        graceSec: z.number().int().min(0).max(3600).default(120),
+        severity: z
+          .object({ harbour: severity.default("INFO"), at_anchor: severity.default("ALARM"), underway: severity.default("ALARM"), away: severity.default("WARNING") })
+          .prefault({}),
+      })
+      .prefault({}),
+    /** Low house battery voltage. Off by default: thresholds depend on the battery bank. */
+    battery: z
+      .object({
+        enabled: z.boolean().default(false),
+        metric: z.string().default("energy.battery.house.voltage"),
+        warnBelowV: z.number().min(1).max(60).default(12.0),
+        alarmBelowV: z.number().min(1).max(60).default(11.6),
+        clearAboveV: z.number().min(1).max(60).optional(),
+        debounceSec: z.number().int().min(0).max(7200).default(300),
+      })
+      .prefault({}),
+    /**
+     * Probable loss of charging: the battery keeps discharging in a mode where it is
+     * expected to be charged (default: harbour). Never reported as confirmed shore power loss;
+     * a mapped shore power sensor is reported as such.
+     */
+    charging: z
+      .object({
+        enabled: z.boolean().default(false),
+        currentMetric: z.string().default("energy.battery.house.current"),
+        shoreMetric: z.string().default("energy.shore.connected"),
+        modes: z.array(z.enum(VESSEL_MODES)).default(["harbour"]),
+        /** Discharge current (A, positive number) that counts as "not charging". */
+        dischargeAboveA: z.number().min(0).max(500).default(1),
+        debounceSec: z.number().int().min(60).max(14_400).default(900),
+      })
+      .prefault({}),
+    /** Sensors whose values must stay fresh. */
+    staleSensors: z
+      .object({
+        enabled: z.boolean().default(true),
+        metrics: z.array(z.string()).max(50).default([]),
+        graceSec: z.number().int().min(0).max(86_400).default(300),
+        severity: severity.default("WARNING"),
+      })
+      .prefault({}),
+  })
+  .prefault({});
+
+const channelId = z.enum(["in_app", "homeassistant", "mobile_push", "email", "sms"]);
+
+export const PolicySchema = z.object({
+  enabled: z.boolean().optional(),
+  /** Lowest severity shown in the Notification Center (everything is still recorded in the timeline). */
+  minSeverity: severity.optional(),
+  /** Lowest severity sent to push channels (default: minSeverity). */
+  pushMinSeverity: severity.optional(),
+  /** Push channels for this category, in addition to in-app (which records everything). */
+  channels: z.array(channelId).max(5).optional(),
+  /** Recipient ids of the channels (default: all configured recipients). */
+  recipients: z.array(z.string().max(40)).max(10).optional(),
+  /** After an alarm resolves, a re-occurrence within this time reopens it without a new push. */
+  cooldownSec: z.number().int().min(0).max(86_400).optional(),
+  /** Re-send while active and unacknowledged (0 = never). */
+  repeatIntervalSec: z.number().int().min(0).max(86_400).optional(),
+  maxRepeats: z.number().int().min(0).max(20).optional(),
+  /** Send a recovery message when the alarm clears. */
+  recovery: z.boolean().optional(),
+  /** If still active and unacknowledged after afterSec, also send to these channels. */
+  escalation: z.object({ afterSec: z.number().int().min(0).max(86_400), channels: z.array(channelId).max(5) }).optional(),
 });
+export type Policy = z.infer<typeof PolicySchema>;
+
+const categoryPolicies = z.partialRecord(z.enum(EVENT_CATEGORIES), PolicySchema);
+
+export const NotificationsSchema = z
+  .object({
+    enabled: z.boolean().default(true),
+    /** Defaults for every category. */
+    defaults: PolicySchema.prefault({}),
+    categories: categoryPolicies.default({}),
+    /**
+     * Per vessel mode (harbour = marina, at_anchor = anchorage, underway = sailing, away):
+     * overrides applied on top of defaults/categories while that mode is set.
+     */
+    modes: z.partialRecord(z.enum(VESSEL_MODES), z.object({ defaults: PolicySchema.optional(), categories: categoryPolicies.optional() })).default({}),
+    /** Notifications through Home Assistant's notify service (e.g. the companion app). Token: homeassistantToken. */
+    homeassistant: z
+      .object({
+        enabled: z.boolean().default(false),
+        /** notify.<service> per recipient, e.g. mobile_app_skippers_iphone. */
+        recipients: z
+          .array(z.object({ id: z.string().regex(/^[a-z0-9-]{1,40}$/), label: z.string().min(1).max(60), service: z.string().regex(/^[a-z0-9_]{1,100}$/) }))
+          .max(10)
+          .default([]),
+        timeoutSec: z.number().int().min(2).max(60).default(10),
+        /** Mark CRITICAL notifications as iOS critical alerts (needs permission in the companion app). */
+        iosCriticalForCritical: z.boolean().default(false),
+      })
+      .prefault({}),
+    retry: z
+      .object({
+        maxAttempts: z.number().int().min(1).max(20).default(6),
+        baseDelaySec: z.number().int().min(5).max(3600).default(30),
+        maxDelaySec: z.number().int().min(30).max(86_400).default(1800),
+        /** Stop retrying when the event is older than this; the original time is always shown. */
+        maxAgeSec: z.number().int().min(300).max(7 * 86_400).default(6 * 3600),
+      })
+      .prefault({}),
+    storage: z
+      .object({
+        maxEvents: z.number().int().min(100).max(20_000).default(2000),
+        maxAgeDays: z.number().int().min(1).max(730).default(90),
+      })
+      .prefault({}),
+  })
+  .prefault({});
 
 export const ConfigSchema = z.object({
-  vessel: z.object({ name: z.string().min(1).max(60), type: z.string().max(60).default("Sailing yacht") }).default({ name: "My boat", type: "Sailing yacht" }),
+  vessel: z
+    .object({
+      name: z.string().min(1).max(60),
+      type: z.string().max(60).default("Sailing yacht"),
+      /** Stable vessel identity for events and the heartbeat. Generated once and kept in the data directory when omitted. */
+      id: z.string().regex(/^[A-Za-z0-9._:-]{3,80}$/).optional(),
+    })
+    .default({ name: "My boat", type: "Sailing yacht" }),
   server: z
     .object({
       host: z.string().default("127.0.0.1"),
@@ -249,6 +512,14 @@ export const ConfigSchema = z.object({
     })
     .default({ storage: [{ mount: "/", label: "Root filesystem" }], services: [], internetProbe: null, tailscaleInterface: true }),
   demo: z.object({ enabled: z.boolean().default(true) }).default({ enabled: true }),
+  /** Reliability dashboard: sampling, thresholds, history retention. */
+  reliability: ReliabilitySchema,
+  connectivity: ConnectivitySchema,
+  backup: BackupSchema,
+  heartbeat: HeartbeatSchema,
+  /** Event rules (sources of notifications). Rules without reliable data stay inactive. */
+  rules: RulesSchema,
+  notifications: NotificationsSchema,
   /** Experimental features. Off unless explicitly enabled in the configuration file. */
   experiments: z
     .object({
@@ -294,5 +565,7 @@ export const SecretsSchema = z.object({
   homeassistantToken: z.string().max(4000).optional(),
   /** Token of the james_bridge_pi OpenCPN plugin (from ~/.var/app/org.opencpn.OpenCPN/config/opencpn/plugins/james_bridge/token for the Flatpak, ~/.opencpn/... otherwise). */
   opencpnBridgeToken: z.string().min(32).max(200).optional(),
+  /** Shared secret for the external heartbeat receiver (Bearer token and HMAC key). */
+  heartbeatToken: z.string().min(16).max(400).optional(),
 });
 export type Secrets = z.infer<typeof SecretsSchema>;
