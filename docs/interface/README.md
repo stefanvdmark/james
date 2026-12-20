@@ -40,6 +40,12 @@ Raspberry Pi next to them, works without internet and changes nothing in the exi
   distance, radius, bearing, swing circle). James never drops, raises, silences or resets the
   alarm and never claims the anchor is watched when the plugin's watch is off or GPS is stale.
 - **Boat systems** — read-only energy, climate, water, lighting, other equipment, connectivity.
+- **Health** — reliability dashboard of the boat server: overall health, services (process *and*
+  application checks), connectivity, backup status, external heartbeat, 24 h / 7 d / 30 d history
+  and an event timeline. Read-only. See [RELIABILITY.md](RELIABILITY.md).
+- **Notifications** — bell with unread counter and a Notification Center with persistent
+  history, acknowledge/resolve, filters, test notifications and labelled simulations; optional
+  push through Home Assistant with policies per vessel mode. See [NOTIFICATIONS.md](NOTIFICATIONS.md).
 - **Applications** — OpenCPN, Freeboard-SK, Anchor Alarm, Home Assistant, Remote Desktop;
   Signal K admin, Zigbee2MQTT and OpenPlotter behind "Show advanced tools".
 - **Vessel mode** — Harbour / Away / At anchor / Underway, stored on the server with a

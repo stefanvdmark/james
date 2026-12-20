@@ -1,6 +1,6 @@
 {
   "name": "@james/marine-server",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "James marine interface backend: Signal K and Home Assistant adapters, demo feed, noVNC proxy, health, vessel mode. No native dependencies; bundles to one file.",

@@ -1,3 +1,5 @@
+import { execFile } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import readline from "node:readline";
 import { Writable } from "node:stream";
@@ -54,9 +56,14 @@ Usage: node server.mjs [command]
   set-password            set the James sign-in password (stored as a scrypt hash in the secrets file)
   hash-password           print a scrypt hash for a password (for manual secrets files)
   set-ha-token            store a Home Assistant long-lived access token in the secrets file
+  set-ha-notify-token     optional: a separate Home Assistant token used only for notifications
   set-opencpn-token       store the james_bridge_pi token (experimental Navigation view); reads a
                           token file path as argument or the token from stdin
   request-signalk-token   ask Signal K for a read-only device token (approve it in the Signal K admin UI)
+  set-heartbeat-token     generate (or read from stdin) the shared secret for the external heartbeat
+                          receiver; prints a generated token once so it can be entered at the receiver
+  discover-services       list systemd units and processes that look like boat services (read-only),
+                          to help write system.services in james.config.json
   discover-ha             list Home Assistant sensor entities (read-only) to help write the mapping
 `;
 
@@ -80,6 +87,14 @@ async function runCommand(cmd: string): Promise<number> {
       const pw = await askHidden("Password: ");
       if (pw.length < 8) return fail("Use at least 8 characters.");
       process.stdout.write(hashPassword(pw) + "\n");
+      return 0;
+    }
+    case "set-ha-notify-token": {
+      const file = secretsFileFrom(env);
+      const token = (await askHidden("Home Assistant token for notifications (dedicated user recommended): ")).trim();
+      if (token.length < 20) return fail("That does not look like a token.");
+      updateSecrets(file, { homeassistantNotifyToken: token });
+      process.stdout.write(`Saved to ${file} (mode 600). Restart James to apply.\n`);
       return 0;
     }
     case "set-password":
@@ -110,6 +125,18 @@ async function runCommand(cmd: string): Promise<number> {
       process.stdout.write(`Saved to ${file} (mode 600). Restart James to apply.\n`);
       return 0;
     }
+    case "set-heartbeat-token": {
+      const file = secretsFileFrom(env);
+      const generate = process.argv[3] === "--generate";
+      const token = generate ? crypto.randomBytes(32).toString("base64url") : (await askHidden("Heartbeat token (16+ characters, or run with --generate): ")).trim();
+      if (token.length < 16 || token.length > 400) return fail("Use 16 to 400 characters.");
+      updateSecrets(file, { heartbeatToken: token });
+      if (generate) process.stdout.write(`Generated token (enter it at the receiver; it is not shown again):\n${token}\n`);
+      process.stdout.write(`Saved to ${file} (mode 600). The heartbeat stays off until heartbeat.enabled and heartbeat.url are set. Restart James to apply.\n`);
+      return 0;
+    }
+    case "discover-services":
+      return discoverServices();
     case "check-config": {
       try {
         const c = loadConfig(env);
@@ -125,6 +152,11 @@ async function runCommand(cmd: string): Promise<number> {
             `  remote desktop: ${c.config.vnc.enabled ? c.config.vnc.upstream : "disabled"}`,
             `  navigation experiment: ${c.config.experiments.navigation ? "on" : "off"} — bridge ${c.config.opencpn.bridge.enabled ? c.config.opencpn.bridge.url : "disabled"}, token ${c.secrets.opencpnBridgeToken ? "set" : "not set"}; REST ${c.config.opencpn.rest.enabled ? c.config.opencpn.rest.url : "disabled"}; route activation from James ${c.config.opencpn.navigationCommands}`,
             `  applications: ${c.config.apps.map((a) => a.id).join(", ") || "none"}`,
+            `  vessel id: ${c.config.vessel.id ?? "generated on first start (identity.json)"}`,
+            `  reliability: ${c.config.reliability.enabled ? `every ${c.config.reliability.sampleIntervalSec} s` : "off"} — ${c.config.system.services.filter((x) => x.monitor !== false).length} monitored services; internet check ${c.config.connectivity.internet.targets.length ? c.config.connectivity.internet.targets.map((t) => `${t.host}:${t.port}`).join(", ") : c.config.system.internetProbe ? `${c.config.system.internetProbe.host}:${c.config.system.internetProbe.port}` : "off"}`,
+            `  backup status: ${c.config.backup.enabled ? (c.config.backup.statusFile ?? c.config.backup.directory ?? "enabled, no source set") : "not configured"}`,
+            `  notifications: ${c.config.notifications.enabled ? "on" : "off"} — Home Assistant push ${c.config.notifications.homeassistant.enabled ? `${c.config.notifications.homeassistant.recipients.length} recipient(s), token ${c.secrets.homeassistantNotifyToken ? "set (notify-only)" : c.secrets.homeassistantToken ? "set (shared with reading)" : "NOT SET"}` : "off"}; default push channels: ${c.config.notifications.defaults.channels?.join(", ") || "none (in-app only)"}`,
+            `  heartbeat: ${!c.config.heartbeat.url ? "not configured" : `${c.config.heartbeat.enabled ? "enabled" : "disabled"} → ${new URL(c.config.heartbeat.url).host}, token ${c.secrets.heartbeatToken ? "set" : "NOT SET"}, receiver tested: ${c.config.heartbeat.receiverTested}`}`,
             `  data dir: ${c.dataDir}`,
             ...c.warnings.map((w) => `  warning: ${w}`),
             "",
@@ -225,5 +257,46 @@ async function discoverHa(env: NodeJS.ProcessEnv): Promise<number> {
     .filter((e) => /^(sensor|binary_sensor)\./.test(e.entity_id))
     .map((e) => `${e.entity_id.padEnd(48)} ${String(e.state).padEnd(12)} ${String(e.attributes?.unit_of_measurement ?? "").padEnd(5)} ${String(e.attributes?.device_class ?? "")}`);
   process.stdout.write(rows.join("\n") + "\n");
+  return 0;
+}
+
+const SERVICE_HINTS = /signalk|home.?assistant|hass|opencpn|novnc|websockify|vnc|zigbee|z2m|mosquitto|mqtt|tailscale|docker|influx|grafana|node-red|avnav|kplex|pypilot|openplotter|james|chrony|gpsd|can/i;
+
+function run(cmd: string, args: string[]): Promise<string> {
+  return new Promise((resolve) => execFile(cmd, args, { timeout: 5000, maxBuffer: 2 * 1024 * 1024 }, (err, out) => resolve(err && !out ? "" : String(out))));
+}
+
+/** Read-only: systemctl list-units/list-unit-files and /proc. Changes nothing. */
+async function discoverServices(): Promise<number> {
+  const units = await run("systemctl", ["list-units", "--type=service", "--all", "--no-pager", "--no-legend", "--plain"]);
+  const files = await run("systemctl", ["list-unit-files", "--type=service", "--no-pager", "--no-legend"]);
+  const seen = new Map<string, string>();
+  for (const line of units.split("\n")) {
+    const [unit, load, active, sub] = line.trim().split(/\s+/);
+    if (unit && SERVICE_HINTS.test(unit)) seen.set(unit, `${load ?? "?"} ${active ?? "?"}/${sub ?? "?"}`);
+  }
+  for (const line of files.split("\n")) {
+    const [unit, state] = line.trim().split(/\s+/);
+    if (unit && SERVICE_HINTS.test(unit) && !seen.has(unit)) seen.set(unit, `unit file ${state ?? "?"} (not loaded)`);
+  }
+  const procs = new Set<string>();
+  try {
+    for (const d of fs.readdirSync("/proc")) {
+      if (!/^\d+$/.test(d)) continue;
+      try {
+        const comm = fs.readFileSync(`/proc/${d}/comm`, "utf8").trim();
+        if (SERVICE_HINTS.test(comm)) procs.add(comm);
+      } catch {
+        /* process gone */
+      }
+    }
+  } catch {
+    /* no /proc */
+  }
+  process.stdout.write(units || files ? "systemd services:\n" : "systemctl is not available here.\n");
+  for (const [u, st] of [...seen].sort()) process.stdout.write(`  ${u.padEnd(40)} ${st}\n`);
+  process.stdout.write("\nprocesses (name as used by a \"process\" check, max 15 characters):\n");
+  for (const p of [...procs].sort()) process.stdout.write(`  ${p}\n`);
+  process.stdout.write("\nContainers (Home Assistant, Zigbee2MQTT, Mosquitto in Docker) are checked over HTTP/TCP/MQTT, not through the Docker socket.\n");
   return 0;
 }

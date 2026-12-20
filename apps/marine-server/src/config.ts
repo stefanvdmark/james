@@ -76,6 +76,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, baseDir = proce
   } catch (err) {
     throw new ConfigError(`Invalid mapping: ${(err as Error).message}`);
   }
+  if (config.notifications.homeassistant.enabled && !secrets.homeassistantNotifyToken && !secrets.homeassistantToken) {
+    warnings.push("Home Assistant notifications are enabled but no Home Assistant token is set: pushes will be skipped.");
+  }
+  if (config.heartbeat.enabled && config.heartbeat.url && !secrets.heartbeatToken) {
+    warnings.push("The heartbeat is enabled but no heartbeatToken is set (set-heartbeat-token): nothing will be sent.");
+  }
   if (config.homeassistant.enabled && mapping.homeassistant.size && !secrets.homeassistantToken) {
     warnings.push("Home Assistant metrics are mapped but no homeassistantToken is set: they will show as not connected.");
   }

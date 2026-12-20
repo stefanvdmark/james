@@ -195,7 +195,16 @@ export function SystemCard({ health }: { health: SystemHealth | null }) {
   const temp = health.cpu.temperatureC;
   const down = health.services.filter((s) => s.state === "down");
   return (
-    <Card title="System health" icon={<Cpu size={16} />} tone={down.length || health.power.underVoltageNow ? "warn" : undefined}>
+    <Card
+      title="System health"
+      icon={<Cpu size={16} />}
+      tone={down.length || health.power.underVoltageNow ? "warn" : undefined}
+      action={
+        <a href="/reliability" onClick={(e) => { e.preventDefault(); navigate("/reliability"); }} className="text-xs font-semibold text-primary">
+          Details
+        </a>
+      }
+    >
       <dl>
         <KeyValue label="CPU temperature">{temp !== null ? <span className={temp > 75 ? "text-warn" : ""}>{temp.toFixed(1)} °C</span> : "not available"}</KeyValue>
         <KeyValue label="CPU load">{health.cpu.usagePct !== null ? `${health.cpu.usagePct.toFixed(0)} %` : `${health.cpu.load1.toFixed(2)} (1 min)`}</KeyValue>

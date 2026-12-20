@@ -73,11 +73,25 @@ destination comes from the server's configuration file.
 - **System health** — `/proc` and `/sys` reads (CPU, temperature, memory, storage,
   Pi under-voltage via firmware `get_throttled` or hwmon), `systemctl is-active` for an
   allowlist of units configured in the file (`execFile`, no shell), TCP/HTTP probes, cached.
+- **reliability/** — `ReliabilityMonitor` runs one serialized check per `sampleIntervalSec`
+  (default 60 s): system figures from `/proc`/`/sys` (`collect.ts`), all systemd units in **one**
+  `systemctl show` call, process scan of `/proc/<pid>/comm`, HTTP/TCP/MQTT probes on loopback,
+  adapter freshness (`checks.ts`); connectivity; backup status file (`backup.ts`); data rules on
+  the live hub only (`rules.ts`). Conditions are debounced (`conditions.ts`) and become alarms
+  in the notification engine. History is kept in typed-array ring buffers (5 min / 48 h and
+  1 h / 30 days) and written as one gzip file every 15 min (`history.ts`). `heartbeat.ts` is the
+  optional signed heartbeat sender. Readers are injectable, so tests run the monitor against a
+  fake host. See [RELIABILITY.md](RELIABILITY.md).
+- **notify/** — `NotificationEngine` (dedup, cooldown, repeats, escalation, recovery, retries
+  with backoff and expiry, policies per category and vessel mode), `EventStore` (append-only
+  `events.jsonl` with compaction and retention), delivery adapters (`InAppChannel`,
+  `HomeAssistantNotifier` — REST, `notify.<configured service>` only — and planned
+  placeholders), `simulate.ts`. See [NOTIFICATIONS.md](NOTIFICATIONS.md).
 - **app.ts** — HTTP routes, cookie sessions (scrypt password, HttpOnly, SameSite=Strict,
   Secure behind HTTPS), login rate limit, origin check on every state change and WebSocket
   upgrade, strict CSP, static files with pre-compressed assets and SPA fallback.
-- **cli.ts** — `set-password`, `set-ha-token`, `request-signalk-token`, `discover-ha`,
-  `check-config`, `hash-password`. Hidden input; secrets file written with mode 600.
+- **cli.ts** — `set-password`, `set-ha-token`, `set-ha-notify-token`, `set-heartbeat-token`,
+  `request-signalk-token`, `discover-ha`, `discover-services`, `check-config`, `hash-password`. Hidden input; secrets file written with mode 600.
 
 - **opencpn/** (only with `experiments.navigation`) — `NavigationController` polls the
   `james_bridge_pi` OpenCPN plugin over loopback HTTP (`BridgeClient`, bearer token): status
@@ -165,7 +179,22 @@ sees and controls.
 - **Iframes only where upstream allows it.** Freeboard-SK and the Anchor Alarm webapp send no
   frame-blocking headers (checked on Signal K 2.38), so they can be shown inside James. Home
   Assistant and the Signal K admin open in a new tab; James does not strip upstream headers.
-- **No database.** Two small JSON files are enough for mode and layouts.
+- **No database.** Two small JSON files are enough for mode and layouts. The reliability
+  history uses fixed-size ring buffers in memory flushed as one compressed file; events use an
+  append-only JSONL journal with compaction. Bounded by construction, no native module
+  (`node:sqlite` is not available on the Pi's Node.js), about 200 small writes (≈ 5 MB) a day.
+- **Monitoring without privileges.** No root, no Docker socket, no new capabilities: systemd
+  state via `systemctl show` (readable by any user), containers through their own HTTP/TCP/MQTT
+  ports, NVMe facts from sysfs. What needs root (SMART log) is reported as not accessible
+  rather than worked around.
+- **One alarm per problem.** Integration links (Signal K, HA) do not raise alarms; their service
+  check does. Stale-sensor and GPS rules stay quiet while their source is disconnected.
+- **Notification policies in the config file.** Version-controlled and reviewable; the UI shows
+  them read-only. Push channels are empty by default so that enabling James never duplicates
+  existing Home Assistant automations.
+- **Home Assistant notify over REST, separate from the read-only adapter.** The WebSocket
+  adapter keeps its read-only allowlist; the notifier is a separate client that can only call
+  `notify.<service>` for configured recipients, optionally with its own HA token.
 - **OpenCPN through a plugin, not screen automation.** OpenCPN has no external API for state;
   a small loopback plugin gives exact state, chart moves and (5.14 API) route mode, follow and
   route activation. A key is sent only where OpenCPN has no API (undo last route point) and

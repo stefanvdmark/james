@@ -10,7 +10,7 @@ import {
   type SourceStatus,
   type StreamMessage,
 } from "@james/marine";
-import type { NavStreamMessage } from "@james/marine";
+import type { NavStreamMessage, NotificationStreamMessage, NotificationSummary } from "@james/marine";
 import { navStore } from "./navigation";
 
 export type LinkState = "connecting" | "open" | "closed";
@@ -33,6 +33,9 @@ class DataStore {
   sources = new Map<SourceId, SourceStatus>();
   bindings: Record<string, Binding> = {};
   snapshotReceived = false;
+  /** Notification Center summary (bell). Server-wide, the same for live and demo feeds. */
+  notifications: NotificationSummary | null = null;
+  private notificationListeners = new Set<() => void>();
 
   private ws: WebSocket | null = null;
   private retryTimer: number | null = null;
@@ -78,6 +81,7 @@ class DataStore {
         return;
       }
       if ((msg as unknown as NavStreamMessage).type === "opencpn") return navStore.receive((msg as unknown as NavStreamMessage).state);
+      if ((msg as unknown as NotificationStreamMessage).type === "notifications") return this.setNotifications((msg as unknown as NotificationStreamMessage).summary);
       this.handle(msg);
     };
     ws.onclose = () => {
@@ -138,6 +142,16 @@ class DataStore {
       default:
         break;
     }
+  }
+
+  setNotifications(summary: NotificationSummary): void {
+    this.notifications = summary;
+    for (const cb of this.notificationListeners) cb();
+  }
+
+  subscribeNotifications(cb: () => void): () => void {
+    this.notificationListeners.add(cb);
+    return () => this.notificationListeners.delete(cb);
   }
 
   /** Freshness of a metric as shown right now. */

@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   Anchor,
+  Bell,
+  BellRing,
+  HeartPulse,
   Compass,
   Expand,
   Gauge,
@@ -18,18 +21,20 @@ import {
 } from "lucide-react";
 import { VESSEL_MODES, VESSEL_MODE_LABEL, formatAge, type VesselMode } from "@james/marine";
 import { useBootstrap } from "../lib/bootstrap";
-import { useMetric, usePoll, useStream } from "../lib/hooks";
+import { useMetric, useNotificationSummary, usePoll, useStream } from "../lib/hooks";
 import { navigate, usePath } from "../lib/router";
 import { setPrefs, usePrefs } from "../lib/prefs";
 import { store } from "../lib/store";
 import { api } from "../lib/api";
 import { Button, cx, DemoBadge, Dot, IconButton, Sheet, StatusAlert } from "./common";
+import { EventRow } from "./health";
 
 export const NAV = [
   { path: "/", label: "Overview", icon: LayoutDashboard },
   { path: "/helm", label: "Helm", icon: Navigation },
   { path: "/anchor", label: "Anchor", icon: Anchor },
   { path: "/systems", label: "Systems", icon: Gauge },
+  { path: "/reliability", label: "Health", icon: HeartPulse },
   { path: "/apps", label: "Apps", icon: LayoutGrid },
   { path: "/settings", label: "Settings", icon: Settings },
 ] as const;
@@ -206,6 +211,7 @@ export function StatusBar({ immersive, onExitImmersive }: { immersive: boolean; 
             <AlertTriangle size={14} /> {warnings.length}
           </button>
         )}
+        <NotificationBell compact={immersive} />
         <FreshnessIndicator />
         <IconButton label={`Theme: ${prefs.theme}. Switch to ${nextTheme}`} onClick={() => setPrefs({ theme: nextTheme })} className={immersive ? "h-9 min-w-9" : ""}>
           <ThemeIcon size={18} />
@@ -235,6 +241,69 @@ export function StatusBar({ immersive, onExitImmersive }: { immersive: boolean; 
         <p className="mt-4 text-xs text-faint">James shows warnings from connected systems. It is not a certified alarm system; the anchor alarm itself runs in Signal K.</p>
       </Sheet>
     </header>
+  );
+}
+
+/** Bell with unread counter; opens the Notification Center panel with the latest items. */
+function NotificationBell({ compact }: { compact: boolean }) {
+  const summary = useNotificationSummary();
+  const [open, setOpen] = useState(false);
+  const unread = summary?.unread ?? 0;
+  const active = summary?.activeAlarms ?? 0;
+  const top = summary?.highestActive;
+  const alarm = top === "ALARM" || top === "CRITICAL";
+  const label = summary ? `Notifications: ${unread} unread${active ? `, ${active} active alarm${active > 1 ? "s" : ""}` : ""}` : "Notifications";
+  const Icon = active ? BellRing : Bell;
+  const goTo = (to: string) => {
+    setOpen(false);
+    navigate(to);
+  };
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={label}
+        title={label}
+        data-testid="notification-bell"
+        className={cx(
+          "relative inline-flex items-center justify-center rounded-md border",
+          compact ? "h-9 min-w-9" : "size-10",
+          alarm ? "border-destructive bg-destructive/15 text-destructive" : top === "WARNING" ? "border-warn/60 bg-warn/10 text-warn" : "border-border text-foreground hover:bg-muted",
+        )}
+      >
+        <Icon size={18} />
+        {unread > 0 && (
+          <span className={cx("tnum absolute -right-1.5 -top-1.5 min-w-5 rounded-full px-1 text-center text-[11px] font-bold leading-5", alarm ? "bg-destructive text-white" : "bg-primary text-primary-foreground")} data-testid="unread-count">
+            {unread > 99 ? "99+" : unread}
+          </span>
+        )}
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Notifications" description={summary ? `${unread} unread · ${active} active alarm${active === 1 ? "" : "s"}` : undefined}>
+        {!summary ? (
+          <p className="text-sm text-muted-foreground">Waiting for the James server…</p>
+        ) : summary.latest.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No notifications.</p>
+        ) : (
+          <ul className="space-y-2">
+            {[...summary.latest]
+              .sort((a, b) => Number(b.kind === "alarm" && b.active) - Number(a.kind === "alarm" && a.active) || (a.createdAt < b.createdAt ? 1 : -1))
+              .slice(0, 8)
+              .map((e) => (
+              <EventRow key={e.id} e={e} expandable={false} />
+            ))}
+          </ul>
+        )}
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <Button variant="primary" onClick={() => goTo("/notifications")}>
+            Notification Center
+          </Button>
+          <Button onClick={() => goTo("/reliability")}>
+            <HeartPulse size={16} /> Server health
+          </Button>
+        </div>
+      </Sheet>
+    </>
   );
 }
 
@@ -269,7 +338,7 @@ export function BottomNav() {
   const path = usePath();
   const items = useNavItems();
   return (
-    <nav aria-label="Main" className={cx("safe-b grid shrink-0 border-t border-border bg-card md:hidden", items.length > 6 ? "grid-cols-7" : "grid-cols-6")}>
+    <nav aria-label="Main" className="safe-b grid shrink-0 border-t border-border bg-card md:hidden" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
       {items.map((n) => {
         const active = n.path === "/" ? path === "/" : path.startsWith(n.path);
         return (

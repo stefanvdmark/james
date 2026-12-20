@@ -304,6 +304,7 @@ function fakeHost() {
     internet: "up" as "up" | "down",
     tcpCalls: 0,
     route: "eth0" as string | null,
+    tailscale: true,
   };
   const readers: Partial<Readers> = {
     cpuUsage: () => h.usage,
@@ -318,7 +319,7 @@ function fakeHost() {
     defaultRoute: () => h.route,
     ifaceState: () => "up",
     ifaceHasIPv4: () => true,
-    tailscale: () => ({ iface: "tailscale0", address: "100.87.1.2" }),
+    tailscale: () => (h.tailscale ? { iface: "tailscale0", address: "100.87.1.2" } : null),
     tcp: async () => {
       h.tcpCalls++;
       return h.internet === "up" ? { state: "up", detail: null, latencyMs: 12 } : { state: "down", detail: "Timed out", latencyMs: null };
@@ -434,6 +435,23 @@ describe("reliability monitor", () => {
     expect(m.monitor.overhead().internetBytesEstimate).toBe(m.h.tcpCalls * 400);
   });
 
+  it("raises one alarm, not two, when tailscaled is down and the VPN link is down with it", async () => {
+    const m = monitorSetup({
+      reliability: { debounceSec: 0 },
+      system: { storage: [{ mount: "/", label: "root" }], tailscaleInterface: true, services: [{ id: "tailscale", name: "Tailscale", checks: [{ type: "systemd", unit: "tailscaled.service" }] }] },
+    });
+    m.h.units.set("tailscaled.service", { ...unit("failed", null), unit: "tailscaled.service" });
+    m.h.tailscale = false;
+    m.monitor.start(false);
+    await m.monitor.tick();
+    expect(m.engine.activeAlarms().map((e) => e.type)).toEqual(["service.down"]);
+    // Daemon back but still not connected: now the link alarm is the remaining problem.
+    m.h.units.set("tailscaled.service", { ...unit("active", m.clock.now), unit: "tailscaled.service" });
+    m.clock.now += 1000;
+    await m.monitor.tick();
+    expect(m.engine.activeAlarms().map((e) => e.type)).toEqual(["connectivity.tailscale_lost"]);
+  });
+
   it("applies hysteresis to the CPU temperature alarm", async () => {
     const m = monitorSetup({ reliability: { debounceSec: 0 } });
     m.monitor.start(false);
@@ -507,6 +525,20 @@ describe("reliability monitor", () => {
     await b.monitor.tick();
     expect(b.engine.activeAlarms()).toHaveLength(0);
     expect(b.engine.list({ scope: "timeline" }).find((e) => e.type === "service.down")!.resolution).toBe("expired");
+  });
+
+  it("does not rewrite its state file on every check when nothing changed", async () => {
+    const m = monitorSetup();
+    m.monitor.start(false);
+    await m.monitor.tick();
+    m.clock.now += 60_000;
+    await m.monitor.tick(); // first-check changes are flushed at most once a minute
+    const after1 = m.monitor.overhead().stateWrites;
+    for (let i = 0; i < 10; i++) {
+      m.clock.now += 60_000;
+      await m.monitor.tick();
+    }
+    expect(m.monitor.overhead().stateWrites - after1).toBe(0);
   });
 
   it("keeps history only for real measurements", async () => {

@@ -1,15 +1,27 @@
 {
   "$comment": "James marine interface — deployment configuration for the OpenPlotter Raspberry Pi. Copy to /etc/james-interface/james.config.json. No secrets here: tokens and the password hash live in secrets.json (mode 600). URLs with {hostname} are completed in the browser with the address James was opened on, so the same file works on the boat LAN and over Tailscale.",
-  "vessel": { "name": "My boat", "type": "Sailing yacht" },
+  "vessel": {
+    "name": "My boat",
+    "type": "Sailing yacht"
+  },
   "server": {
     "host": "127.0.0.1",
     "port": 8090,
     "allowedOrigins": [],
     "trustProxy": false
   },
-  "auth": { "mode": "password", "sessionHours": 720 },
-  "signalk": { "enabled": true, "url": "http://127.0.0.1:3000" },
-  "homeassistant": { "enabled": true, "url": "http://127.0.0.1:8123" },
+  "auth": {
+    "mode": "password",
+    "sessionHours": 720
+  },
+  "signalk": {
+    "enabled": true,
+    "url": "http://127.0.0.1:3000"
+  },
+  "homeassistant": {
+    "enabled": true,
+    "url": "http://127.0.0.1:8123"
+  },
   "vnc": {
     "enabled": true,
     "upstream": "ws://127.0.0.1:6080/websockify",
@@ -24,8 +36,14 @@
     },
     "homeassistant": {
       "metrics": {
-        "climate.saloon.temperature": { "entityId": "sensor.saloon_climate_temperature", "staleAfterSec": 3600 },
-        "climate.saloon.humidity": { "entityId": "sensor.saloon_climate_humidity", "staleAfterSec": 3600 }
+        "climate.saloon.temperature": {
+          "entityId": "sensor.saloon_climate_temperature",
+          "staleAfterSec": 3600
+        },
+        "climate.saloon.humidity": {
+          "entityId": "sensor.saloon_climate_humidity",
+          "staleAfterSec": 3600
+        }
       }
     },
     "extraMetrics": []
@@ -38,7 +56,10 @@
       "icon": "compass",
       "category": "navigation",
       "tier": "everyday",
-      "launch": { "type": "desktop", "note": "Runs on the shared boat desktop" },
+      "launch": {
+        "type": "desktop",
+        "note": "Runs on the shared boat desktop"
+      },
       "embed": "vnc"
     },
     {
@@ -48,9 +69,15 @@
       "icon": "map",
       "category": "navigation",
       "tier": "everyday",
-      "launch": { "type": "url", "url": "http://{hostname}:3000/@signalk/freeboard-sk/" },
+      "launch": {
+        "type": "url",
+        "url": "http://{hostname}:3000/@signalk/freeboard-sk/"
+      },
       "embed": "iframe",
-      "probe": { "type": "http", "url": "http://127.0.0.1:3000/@signalk/freeboard-sk/" }
+      "probe": {
+        "type": "http",
+        "url": "http://127.0.0.1:3000/@signalk/freeboard-sk/"
+      }
     },
     {
       "id": "anchor-alarm",
@@ -59,9 +86,15 @@
       "icon": "anchor",
       "category": "navigation",
       "tier": "everyday",
-      "launch": { "type": "url", "url": "http://{hostname}:3000/hoekens-anchor-alarm/" },
+      "launch": {
+        "type": "url",
+        "url": "http://{hostname}:3000/hoekens-anchor-alarm/"
+      },
       "embed": "iframe",
-      "probe": { "type": "http", "url": "http://127.0.0.1:3000/hoekens-anchor-alarm/" }
+      "probe": {
+        "type": "http",
+        "url": "http://127.0.0.1:3000/hoekens-anchor-alarm/"
+      }
     },
     {
       "id": "home-assistant",
@@ -70,9 +103,15 @@
       "icon": "home",
       "category": "smart-boat",
       "tier": "everyday",
-      "launch": { "type": "url", "url": "http://{hostname}:8123/" },
+      "launch": {
+        "type": "url",
+        "url": "http://{hostname}:8123/"
+      },
       "embed": "none",
-      "probe": { "type": "http", "url": "http://127.0.0.1:8123/manifest.json" }
+      "probe": {
+        "type": "http",
+        "url": "http://127.0.0.1:8123/manifest.json"
+      }
     },
     {
       "id": "remote-desktop",
@@ -81,7 +120,9 @@
       "icon": "monitor",
       "category": "system",
       "tier": "everyday",
-      "launch": { "type": "desktop" },
+      "launch": {
+        "type": "desktop"
+      },
       "embed": "vnc",
       "alternateUrl": "https://openplotter.tail35e7af.ts.net/vnc.html",
       "alternateLabel": "Existing noVNC page"
@@ -93,9 +134,15 @@
       "icon": "gauge",
       "category": "system",
       "tier": "advanced",
-      "launch": { "type": "url", "url": "http://{hostname}:3000/admin/" },
+      "launch": {
+        "type": "url",
+        "url": "http://{hostname}:3000/admin/"
+      },
       "embed": "none",
-      "probe": { "type": "http", "url": "http://127.0.0.1:3000/signalk" }
+      "probe": {
+        "type": "http",
+        "url": "http://127.0.0.1:3000/signalk"
+      }
     },
     {
       "id": "zigbee2mqtt",
@@ -104,9 +151,15 @@
       "icon": "radio",
       "category": "smart-boat",
       "tier": "advanced",
-      "launch": { "type": "url", "url": "http://{hostname}:8099/" },
+      "launch": {
+        "type": "url",
+        "url": "http://{hostname}:8099/"
+      },
       "embed": "none",
-      "probe": { "type": "http", "url": "http://127.0.0.1:8099/" }
+      "probe": {
+        "type": "http",
+        "url": "http://127.0.0.1:8099/"
+      }
     },
     {
       "id": "openplotter",
@@ -115,39 +168,362 @@
       "icon": "settings",
       "category": "system",
       "tier": "advanced",
-      "launch": { "type": "desktop", "note": "Desktop application" },
+      "launch": {
+        "type": "desktop",
+        "note": "Desktop application"
+      },
       "embed": "vnc"
     }
   ],
   "system": {
     "storage": [
-      { "mount": "/", "label": "NVMe (root)" },
-      { "mount": "/boot/firmware", "label": "microSD (boot)" }
+      {
+        "mount": "/",
+        "label": "NVMe (root)"
+      },
+      {
+        "mount": "/boot/firmware",
+        "label": "microSD (boot)"
+      }
     ],
     "services": [
-      { "id": "signalk", "name": "Signal K", "kind": "http", "url": "http://127.0.0.1:3000/signalk" },
-      { "id": "home-assistant", "name": "Home Assistant", "kind": "http", "url": "http://127.0.0.1:8123/manifest.json" },
-      { "id": "zigbee2mqtt", "name": "Zigbee2MQTT", "kind": "http", "url": "http://127.0.0.1:8099/" },
-      { "id": "mosquitto", "name": "Mosquitto MQTT", "kind": "tcp", "host": "127.0.0.1", "port": 1883 },
-      { "id": "tigervnc", "name": "TigerVNC", "kind": "tcp", "host": "127.0.0.1", "port": 5901 },
-      { "id": "websockify", "name": "noVNC / websockify", "kind": "tcp", "host": "127.0.0.1", "port": 6080 },
-      { "id": "realvnc", "name": "RealVNC", "kind": "tcp", "host": "127.0.0.1", "port": 5900 },
-      { "id": "james-novnc", "name": "james-novnc.service", "kind": "systemd", "unit": "james-novnc.service" },
-      { "id": "tailscaled", "name": "tailscaled.service", "kind": "systemd", "unit": "tailscaled.service" },
-      { "id": "docker", "name": "docker.service", "kind": "systemd", "unit": "docker.service" }
+      {
+        "id": "james",
+        "name": "James Interface",
+        "checks": [
+          {
+            "type": "self"
+          }
+        ],
+        "severity": "WARNING"
+      },
+      {
+        "id": "signalk",
+        "name": "Signal K",
+        "severity": "ALARM",
+        "link": "/apps",
+        "checks": [
+          {
+            "type": "systemd",
+            "unit": "signalk.service"
+          },
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:3000/signalk"
+          },
+          {
+            "type": "source",
+            "source": "signalk",
+            "maxSilenceSec": 120
+          }
+        ]
+      },
+      {
+        "id": "home-assistant",
+        "name": "Home Assistant",
+        "severity": "WARNING",
+        "checks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:8123/manifest.json"
+          },
+          {
+            "type": "source",
+            "source": "homeassistant",
+            "maxSilenceSec": 900
+          }
+        ]
+      },
+      {
+        "id": "opencpn",
+        "name": "OpenCPN",
+        "severity": "INFO",
+        "checks": [
+          {
+            "type": "process",
+            "name": "opencpn"
+          }
+        ]
+      },
+      {
+        "id": "novnc",
+        "name": "noVNC (remote desktop)",
+        "severity": "WARNING",
+        "checks": [
+          {
+            "type": "systemd",
+            "unit": "james-novnc.service"
+          },
+          {
+            "type": "tcp",
+            "host": "127.0.0.1",
+            "port": 6080
+          }
+        ]
+      },
+      {
+        "id": "zigbee2mqtt",
+        "name": "Zigbee2MQTT",
+        "severity": "WARNING",
+        "checks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:8099/"
+          }
+        ]
+      },
+      {
+        "id": "mosquitto",
+        "name": "Mosquitto MQTT",
+        "severity": "WARNING",
+        "checks": [
+          {
+            "type": "mqtt",
+            "host": "127.0.0.1",
+            "port": 1883
+          }
+        ]
+      },
+      {
+        "id": "tailscale",
+        "name": "Tailscale",
+        "severity": "WARNING",
+        "checks": [
+          {
+            "type": "systemd",
+            "unit": "tailscaled.service"
+          }
+        ]
+      },
+      {
+        "id": "docker",
+        "name": "Docker",
+        "severity": "WARNING",
+        "checks": [
+          {
+            "type": "systemd",
+            "unit": "docker.service"
+          }
+        ]
+      },
+      {
+        "id": "tigervnc",
+        "name": "TigerVNC",
+        "kind": "tcp",
+        "host": "127.0.0.1",
+        "port": 5901,
+        "monitor": false
+      },
+      {
+        "id": "realvnc",
+        "name": "RealVNC",
+        "kind": "tcp",
+        "host": "127.0.0.1",
+        "port": 5900,
+        "monitor": false
+      }
     ],
-    "internetProbe": { "host": "1.1.1.1", "port": 443 },
-    "tailscaleInterface": true
+    "internetProbe": null,
+    "tailscaleInterface": true,
+    "$comment": "Read-only service checks for the Reliability page. Unit and process names differ per installation: run `sudo -u james node /opt/james-interface/server.mjs discover-services` and adjust. A service is 'working' only when all its checks pass; a running process with a dead API is reported as such. severity INFO = may be stopped on purpose (desktop apps): recorded, not pushed, degraded at most."
   },
-  "demo": { "enabled": true },
+  "demo": {
+    "enabled": true
+  },
   "experiments": {
     "$comment": "Experimental Navigation view (OpenCPN touch layer). Off by default; see NAVIGATION-EXPERIMENT.md before turning it on.",
     "navigation": false
   },
   "opencpn": {
     "$comment": "Only used by the Navigation experiment. bridge = james_bridge_pi plugin (loopback, token via set-opencpn-token). rest = OpenCPN 5.10+ REST server, used only for route activation and only when navigationCommands is \"enabled\".",
-    "bridge": { "enabled": false, "url": "http://127.0.0.1:8091" },
-    "rest": { "enabled": false, "url": "https://127.0.0.1:8443", "source": "james" },
+    "bridge": {
+      "enabled": false,
+      "url": "http://127.0.0.1:8091"
+    },
+    "rest": {
+      "enabled": false,
+      "url": "https://127.0.0.1:8443",
+      "source": "james"
+    },
     "navigationCommands": "disabled"
+  },
+  "reliability": {
+    "$comment": "Sampling, thresholds and bounded history (RAM ring buffers, saved compressed every persistIntervalSec). Defaults suit a Raspberry Pi 5.",
+    "enabled": true,
+    "sampleIntervalSec": 60,
+    "debounceSec": 120,
+    "thresholds": {
+      "cpuTempC": {
+        "warn": 75,
+        "crit": 82
+      },
+      "cpuUsagePct": {
+        "warn": 90,
+        "crit": 98
+      },
+      "memoryPct": {
+        "warn": 90,
+        "crit": 97
+      },
+      "swapPct": {
+        "warn": 80,
+        "crit": 95
+      },
+      "diskPct": {
+        "warn": 85,
+        "crit": 95
+      },
+      "nvmeTempC": {
+        "warn": 70,
+        "crit": 80
+      },
+      "hysteresis": 4
+    },
+    "history": {
+      "fineStepSec": 300,
+      "fineRetentionHours": 48,
+      "coarseStepSec": 3600,
+      "coarseRetentionDays": 30,
+      "persistIntervalSec": 900
+    }
+  },
+  "connectivity": {
+    "$comment": "One TCP handshake per target every intervalSec (~0.4 kB each, ~115 kB/day at 5 min) — suitable for a metered SIM. Uplinks: list a cellular/Starlink interface only once the hardware exists.",
+    "lan": {
+      "enabled": true
+    },
+    "internet": {
+      "targets": [
+        {
+          "host": "1.1.1.1",
+          "port": 443
+        },
+        {
+          "host": "9.9.9.9",
+          "port": 443
+        }
+      ],
+      "intervalSec": 300,
+      "downIntervalSec": 60,
+      "timeoutMs": 4000
+    },
+    "uplinks": []
+  },
+  "backup": {
+    "$comment": "Read-only. James never starts or changes backups. Point statusFile at a JSON file your backup job writes ({lastAttemptAt,lastSuccessAt,result,remoteVerifiedAt,message}) or directory+pattern at its output. See docs/interface/RELIABILITY.md.",
+    "enabled": false,
+    "statusFile": "/var/lib/boat-backup/status.json",
+    "maxAgeHours": 26
+  },
+  "heartbeat": {
+    "$comment": "Off until an authorised receiver exists. Needs heartbeatToken in secrets.json (set-heartbeat-token). Set receiverTested to true only after you verified the receiver alerts when beats stop.",
+    "enabled": false,
+    "url": null,
+    "intervalSec": 900,
+    "timeoutSec": 15,
+    "receiverTested": false
+  },
+  "rules": {
+    "$comment": "Data-driven alarms. Battery and charging rules stay off until you map the right metrics; shore power is only reported from a real shore sensor, never inferred from voltage alone.",
+    "anchor": {
+      "enabled": true
+    },
+    "gps": {
+      "enabled": true,
+      "graceSec": 120,
+      "severity": {
+        "harbour": "INFO",
+        "at_anchor": "ALARM",
+        "underway": "ALARM",
+        "away": "WARNING"
+      }
+    },
+    "battery": {
+      "enabled": false,
+      "metric": "energy.battery.house.voltage",
+      "warnBelowV": 12.0,
+      "alarmBelowV": 11.6,
+      "clearAboveV": 12.4,
+      "debounceSec": 300
+    },
+    "charging": {
+      "enabled": false,
+      "currentMetric": "energy.battery.house.current",
+      "modes": [
+        "harbour"
+      ],
+      "dischargeAboveA": 1,
+      "debounceSec": 900
+    },
+    "staleSensors": {
+      "enabled": true,
+      "metrics": [],
+      "graceSec": 300,
+      "severity": "WARNING"
+    }
+  },
+  "notifications": {
+    "$comment": "Policies live here (version-controlled); the UI shows them read-only. Push channels are empty by default, so nothing is pushed until you choose — check existing Home Assistant alarm automations first to avoid duplicate pushes (docs/interface/NOTIFICATIONS.md).",
+    "enabled": true,
+    "defaults": {
+      "minSeverity": "WARNING",
+      "pushMinSeverity": "WARNING",
+      "channels": [],
+      "cooldownSec": 600,
+      "repeatIntervalSec": 0,
+      "maxRepeats": 3,
+      "recovery": true
+    },
+    "categories": {
+      "anchor": {
+        "pushMinSeverity": "ALARM",
+        "cooldownSec": 60,
+        "repeatIntervalSec": 120,
+        "maxRepeats": 10
+      },
+      "test": {
+        "minSeverity": "INFO"
+      }
+    },
+    "modes": {
+      "harbour": {
+        "defaults": {
+          "pushMinSeverity": "ALARM"
+        }
+      },
+      "at_anchor": {},
+      "underway": {},
+      "away": {
+        "defaults": {
+          "pushMinSeverity": "WARNING",
+          "escalation": {
+            "afterSec": 1800,
+            "channels": []
+          }
+        }
+      }
+    },
+    "homeassistant": {
+      "enabled": false,
+      "recipients": [
+        {
+          "id": "skipper",
+          "label": "Skipper's phone",
+          "service": "mobile_app_skipper_iphone"
+        }
+      ],
+      "timeoutSec": 10,
+      "iosCriticalForCritical": false
+    },
+    "retry": {
+      "maxAttempts": 6,
+      "baseDelaySec": 30,
+      "maxDelaySec": 1800,
+      "maxAgeSec": 21600
+    },
+    "storage": {
+      "maxEvents": 2000,
+      "maxAgeDays": 90
+    }
   }
 }

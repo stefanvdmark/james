@@ -403,7 +403,7 @@ export class ReliabilityMonitor {
     const seen = new Set<string>();
     this.systemRules(system, now, seen);
     this.serviceRules(services, now, seen);
-    this.linkRules(connectivity, now, seen);
+    this.linkRules(connectivity, services, now, seen);
     this.backupRules(backup, now, seen);
     this.heartbeatRules(heartbeat, now, seen);
     if (bootAt !== null && power.underVoltageSinceBoot && !power.underVoltageNow && this.state.underVoltageBootNotified !== bootAt) {
@@ -472,8 +472,9 @@ export class ReliabilityMonitor {
       this.stateDirty = true;
     }
     if (obs.startedAt !== null && st.startedAt !== obs.startedAt) {
+      // Only a real change is worth a disk write; sub-second differences are measurement noise.
+      if (st.startedAt === null || Math.abs(obs.startedAt - st.startedAt) > 5000) this.stateDirty = true;
       st.startedAt = obs.startedAt;
-      this.stateDirty = true;
     }
     if (obs.restarts !== null && st.restarts !== obs.restarts) {
       st.restarts = obs.restarts;
@@ -737,11 +738,14 @@ export class ReliabilityMonitor {
     }
   }
 
-  private linkRules(links: ConnectivityLink[], now: number, seen: Set<string>): void {
+  private linkRules(links: ConnectivityLink[], services: ServiceStatus[], now: number, seen: Set<string>): void {
     const deb = this.cfg.reliability.debounceSec * 1000;
+    const failedServices = new Set(services.filter((s) => s.level === "unhealthy").map((s) => s.id));
     for (const l of links) {
       if (l.kind === "integration" || l.planned) continue; // integrations are covered by service checks
-      const present = l.state === "down" ? true : l.state === "up" ? false : null;
+      // One alarm per problem: while the service of the same id (e.g. tailscaled) is down, its
+      // service alarm covers the link; the link alarm neither starts nor clears meanwhile.
+      const present = l.state === "down" ? (failedServices.has(l.id) ? null : true) : l.state === "up" ? false : null;
       this.cond(`rel:link:${l.id}`, present, now, seen, l.id === "internet" ? Math.min(deb, 60_000) : deb, () => ({
         type: `connectivity.${l.id}_lost`,
         category: "connectivity",
@@ -804,7 +808,10 @@ export class ReliabilityMonitor {
   private buildOverview(p: { system: SystemStatus; services: ServiceStatus[]; connectivity: ConnectivityLink[]; backup: BackupStatus; heartbeat: ReliabilityOverview["heartbeat"] }): ReliabilityOverview {
     const alarms = this.o.engine.activeAlarms();
     const real = alarms.filter((a) => !a.simulated && !a.test);
-    const levels: HealthLevel[] = [p.system.level, ...p.services.map((s) => s.level)];
+    // Services configured with severity INFO (e.g. a desktop app that is closed at times)
+    // make the verdict "degraded" at most.
+    const infoOnly = new Set(this.cfg.system.services.filter((s) => s.severity === "INFO").map((s) => s.id));
+    const levels: HealthLevel[] = [p.system.level, ...p.services.map((s) => (infoOnly.has(s.id) && s.level === "unhealthy" ? "degraded" : s.level))];
     for (const l of p.connectivity) if (!l.planned && l.state !== "disabled" && l.state !== "not_configured") levels.push(l.level);
     if (p.backup.configured) levels.push(p.backup.level);
     let level = combineHealth(levels);
@@ -814,13 +821,14 @@ export class ReliabilityMonitor {
     const attention: AttentionItem[] = [];
     const sorted = [...alarms].sort((a, b) => severityRank(b.severity) - severityRank(a.severity) || (a.createdAt < b.createdAt ? 1 : -1));
     for (const a of sorted) {
-      attention.push({ id: a.id, severity: a.severity, title: a.simulated ? `Simulation: ${a.title}` : a.title, detail: a.message, link: a.link, eventId: a.id });
+      attention.push({ id: a.id, severity: a.severity, title: a.title, detail: a.message, link: a.link, eventId: a.id, simulated: a.simulated || a.test });
     }
     const covered = new Set(alarms.map((a) => a.subject?.id).filter(Boolean));
     for (const s of p.services) {
       if (covered.has(s.id) || s.level === "healthy") continue;
-      attention.push({ id: `service-${s.id}`, severity: s.level === "unhealthy" ? "WARNING" : "INFO", title: `${s.name}: ${s.level === "unknown" ? "status unknown" : s.level}`, detail: s.summary, link: `/reliability#service-${s.id}`, eventId: null });
+      attention.push({ id: `service-${s.id}`, severity: s.level === "unhealthy" && !infoOnly.has(s.id) ? "WARNING" : "INFO", title: `${s.name}: ${s.level === "unknown" ? "status unknown" : s.level}`, detail: s.summary, link: `/reliability#service-${s.id}`, eventId: null });
     }
+    for (const s of p.services) if (s.level !== "healthy") covered.add(s.id);
     for (const l of p.connectivity) {
       if (covered.has(l.id) || l.planned || l.kind === "integration" || l.level === "healthy" || l.state === "disabled" || l.state === "not_configured") continue;
       attention.push({ id: `link-${l.id}`, severity: l.level === "unhealthy" ? "WARNING" : "INFO", title: `${l.label}: ${l.state}`, detail: l.detail, link: "/reliability#connectivity", eventId: null });
@@ -828,14 +836,14 @@ export class ReliabilityMonitor {
     if (p.system.level !== "healthy" && !real.some((a) => a.category === "system" || a.category === "power" || a.category === "storage")) {
       attention.push({ id: "system", severity: p.system.level === "unhealthy" ? "WARNING" : "INFO", title: `Boat server: ${p.system.level}`, detail: systemDetail(p.system), link: "/reliability#system", eventId: null });
     }
-    const top = attention.find((a) => !a.title.startsWith("Simulation:")) ?? null;
+    const top = attention.find((a) => !a.simulated) ?? null;
     const headline =
       level === "healthy"
         ? "All monitored systems are healthy."
         : level === "unhealthy"
           ? `Needs attention: ${top?.title ?? "a component is unhealthy"}.`
           : level === "degraded"
-            ? `Running, with ${attention.filter((a) => !a.title.startsWith("Simulation:")).length || "some"} item(s) to check.`
+            ? `Running, with ${attention.filter((a) => !a.simulated).length || "some"} item(s) to check.`
             : "Health is not known yet.";
     const summary = this.o.engine.summary();
     return {

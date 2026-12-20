@@ -175,6 +175,59 @@ the real Weather Routing plugin, an autopilot setup (deliberately absent).
 The systemd unit caps James at `CPUQuota=60%`, `MemoryHigh=160M`, `MemoryMax=256M`, `Nice=5`.
 Pi 5 (arm64) figures still need to be measured aboard.
 
+## Reliability dashboard and notifications (v0.4, 2026-12-20)
+
+Bench only (cloud container, x86_64): the Raspberry Pi is in an unattended reliability test and
+was deliberately **not** touched — nothing was deployed, restarted or reconfigured there.
+
+**Automated tests: 68 new** (marine suite 129 → 197; whole repository 293 passing):
+
+- `notify-engine.test.ts` (23) — dedup and no flooding, acknowledge ≠ resolve, dismiss rules,
+  unread counter, cooldown re-open, ALARM re-push spacing, severity upgrade, retry backoff and
+  give-up with the original time kept, late "Detected …" text, permanent failures, expiry,
+  recovery replacing pending pushes, repeats stopped by acknowledge, escalation, unconfigured
+  channel skipped, policy and vessel-mode resolution, persistence across restart with a queued
+  retry continuing, torn journal line, retention bounds, simulations isolated and labelled.
+- `reliability.test.ts` (34) — health combination (no data never healthy), `systemctl show`
+  parsing, meminfo/swap/btime, Pi throttling flags (and none on a non-Pi), process scan, default
+  route, NVMe sysfs, MQTT CONNECT/CONNACK probe against a fake broker, debounce, history
+  aggregation, gaps, persistence and bounds, availability, backup status file and folder,
+  heartbeat off until configured, HMAC signature and "operational only when tested", process
+  running but API down, adapter freshness, and the monitor against a fake host: unknown → healthy
+  only with evidence, stale when checks stop, debounced service failure with first-seen time and
+  recovery and restart event, internet loss/recovery with low-bandwidth probing, CPU temperature
+  hysteresis, under-voltage and low disk, boot / restart / unclean-stop events, alarm restore
+  after restart, expiry after a config change, one alarm per problem (tailscaled + VPN link), no
+  state rewrite when nothing changed, anchor alarm from the live feed, demo feed ignored, GPS
+  severity by mode, battery/charging inactive without data and never "confirmed shore loss".
+- `notifications-api.test.ts` (11) — Home Assistant notifier against a mock HA (path, bearer
+  token, payload, notify-only, unknown or malformed service refused, 401/400 final, 5xx and
+  outage retried, token never in results or logs), session required on every new route,
+  overview *unknown* before the first check, history ranges, test notification to HA →
+  *submitted*, HA offline → *retrying* with next attempt (no false success), acknowledge/dismiss
+  409, simulations not pushed unless asked and then `[SIMULATION]`, history survives a server
+  restart, bell summary over the WebSocket.
+
+**Visual check** (Playwright, Chromium; desktop 1440×1000, iPhone 14, iPad 7th gen; night
+theme): Health page, Notification Center, bell panel, test panel, policies. No console errors.
+Fixed during this check: horizontal overflow on iPhone, doubled "Simulation:" prefix, a service
+and its link listed twice, an over-long systemctl error. Safari/iOS hardware not tested.
+
+**Reliability monitor overhead** — two James instances side by side for 5 minutes after a 30 s
+warm-up, same config, `sampleIntervalSec: 60`, one with `reliability.enabled: false`:
+
+| | Monitoring on | Monitoring off | Difference |
+| --- | --- | --- | --- |
+| CPU (utime+stime over 300 s) | 0.10 s (0.033 %) | 0.01 s (0.003 %) | +0.03 % of one core |
+| RSS | 73.6 MiB | 69.3 MiB | +4.3 MiB |
+| One check (all services, connectivity, rules) | avg 16 ms, wall clock, mostly waiting for probes | — | |
+| History in memory | 0.43 MB (12 series); 0.6 MB for 17 series | — | |
+| Disk | ~200 writes/day, ≈ 5 MB/day (history 53 KB × 96, state 3 KB) + one journal line per notification change | — | |
+| Network | one TCP handshake per 5 min (≈ 115 kB/day); heartbeat off | — | |
+
+Pi 5 figures (arm64, real services) still need to be measured aboard once deployment is
+approved; the systemd limits (`CPUQuota=60%`, `MemoryMax=256M`) are unchanged.
+
 ## Not validated (needs the boat)
 
 - The real Pi: Node version, port 8090 availability, `systemctl` checks, `/sys` power and
@@ -188,3 +241,7 @@ Pi 5 (arm64) figures still need to be measured aboard.
 - Tailscale Serve on `:8443` and the HTTPS behaviour (Secure cookie, mixed-content fallback).
 - Victron BMV-712 and NMEA 2000 data (not connected yet).
 - Safari / iPadOS in particular (tested with Chromium only).
+- Reliability v0.4 on the Pi: real unit and process names (`discover-services`), `systemctl show`
+  under the hardened unit, firmware throttling flags, NVMe sysfs, history and journal on the
+  NVMe over days, Home Assistant push to the owner's phones, iOS critical alerts, overhead on
+  arm64.

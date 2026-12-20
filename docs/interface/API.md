@@ -11,8 +11,9 @@ Request bodies must be `application/json` (415 otherwise), at most 64 KiB.
 
 The API is read-only towards the boat: no route sends anything to Signal K, Home Assistant or
 the VNC server except subscriptions and the VNC byte stream the user's browser produces. The
-only exception is the experimental Navigation view (`/api/v1/opencpn/*`, below), which exists
-only when `experiments.navigation` is true.
+exceptions are the experimental Navigation view (`/api/v1/opencpn/*`, below), which exists
+only when `experiments.navigation` is true, and notification delivery, which calls only the
+Home Assistant `notify.<service>` services listed in `notifications.homeassistant.recipients`.
 
 ## Session
 
@@ -38,6 +39,22 @@ only when `experiments.navigation` is true.
 | GET | `/api/v1/homeassistant/entities` | `{ entities: [{ entityId, name, deviceClass, unit, state, lastUpdated }] }` — sensor discovery via one `get_states`; 409 when HA is not configured |
 
 `capabilities.control` is always `false` in this version.
+
+## Reliability and notifications
+
+| Method | Path | Response |
+| --- | --- | --- |
+| GET | `/api/v1/reliability` | `ReliabilityOverview` (overall health, attention list, system, services, connectivity, backup, heartbeat) |
+| GET | `/api/v1/reliability/history?range=24h\|7d\|30d` | history series (avg/min/max per bucket, `null` = no data) |
+| GET | `/api/v1/reliability/overhead` | the monitor's own resource use |
+| GET | `/api/v1/notifications` · `/api/v1/events` | `{ events, summary }`; filters `state`, `severity`, `category`, `dismissed`, `simulated`, `limit`, `before` |
+| POST | `/api/v1/notifications/{id}/ack\|read\|dismiss` · `/api/v1/notifications/read-all` | updated event and summary; 409 when dismissing an active alarm |
+| GET | `/api/v1/notifications/channels` | channels, effective policies per category and mode, retry settings |
+| POST | `/api/v1/notifications/test` | body `{ severity, channel, recipient?, message? }` → `{ event, deliveries }` |
+| POST | `/api/v1/notifications/simulate` | body `{ kind, deliver? }` → simulated events (labelled; touch nothing) |
+
+Details, the event model and payloads: [RELIABILITY.md](RELIABILITY.md) and
+[NOTIFICATIONS.md](NOTIFICATIONS.md).
 
 ## Data stream — `GET /api/v1/stream` (WebSocket)
 

@@ -69,6 +69,14 @@ export function useMetric(id: string | undefined, opts: { decimals?: number; sta
   };
 }
 
+/** Notification Center summary pushed over the stream (null until the server sends it). */
+export function useNotificationSummary() {
+  return useSyncExternalStore(
+    (cb) => store.subscribeNotifications(cb),
+    () => store.notifications,
+  );
+}
+
 export function useStream() {
   useSyncExternalStore(
     (cb) => store.subscribeGlobal(cb),

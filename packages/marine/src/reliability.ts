@@ -197,6 +197,8 @@ export interface AttentionItem {
   detail: string | null;
   link: string | null;
   eventId: string | null;
+  /** A simulated or test event: shown, labelled, never counted as a real problem. */
+  simulated?: boolean;
 }
 
 export interface ReliabilityOverview {

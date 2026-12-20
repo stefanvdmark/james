@@ -34,11 +34,14 @@ export function toChecks(s: ServiceProbe): CheckSpec[] {
 
 const SOURCE_LABEL: Record<string, string> = { signalk: "Signal K", homeassistant: "Home Assistant" };
 
+/** Start time of this process, fixed once (recomputing it from uptime jitters by milliseconds). */
+const SELF_STARTED_AT = Math.round(Date.now() - process.uptime() * 1000);
+
 async function runOne(c: CheckSpec, ctx: CheckContext): Promise<CheckResult & { startedAt?: number | null; restarts?: number | null }> {
   const slow = ctx.slowMs ?? 2000;
   switch (c.type) {
     case "systemd": {
-      if (ctx.systemdError) return { kind: "process", label: c.unit, level: "unknown", detail: `systemctl not available: ${ctx.systemdError}`, latencyMs: null };
+      if (ctx.systemdError) return { kind: "process", label: c.unit, level: "unknown", detail: `Unit state not readable (${ctx.systemdError})`, latencyMs: null };
       const u = ctx.units.get(c.unit);
       if (!u || u.loadState === "not-found") return { kind: "process", label: c.unit, level: "unknown", detail: "Unit not found on this host — check the unit name (discover-services)", latencyMs: null };
       const a = u.activeState;
@@ -93,7 +96,7 @@ async function runOne(c: CheckSpec, ctx: CheckContext): Promise<CheckResult & { 
     }
     case "self": {
       const lag = ctx.selfLoopLagMs;
-      return { kind: "process", label: "James process", level: lag === null ? "healthy" : lag > 1000 ? "degraded" : "healthy", detail: lag === null ? "Running" : `Running (event loop delay ${Math.round(lag)} ms)`, latencyMs: null, startedAt: Date.now() - process.uptime() * 1000 };
+      return { kind: "process", label: "James process", level: lag === null ? "healthy" : lag > 1000 ? "degraded" : "healthy", detail: lag === null ? "Running" : `Running (event loop delay ${Math.round(lag)} ms)`, latencyMs: null, startedAt: SELF_STARTED_AT };
     }
   }
 }

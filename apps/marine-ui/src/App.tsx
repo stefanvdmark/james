@@ -11,6 +11,8 @@ import { OverviewPage } from "./pages/Overview";
 import { HelmPage } from "./pages/Helm";
 import { AnchorPage } from "./pages/Anchor";
 import { SystemsPage } from "./pages/Systems";
+import { ReliabilityPage } from "./pages/Reliability";
+import { NotificationsPage } from "./pages/Notifications";
 import { AppsPage } from "./pages/Apps";
 import { RemoteDesktopPage } from "./pages/RemoteDesktop";
 import { AppViewPage } from "./pages/AppView";
@@ -110,6 +112,8 @@ function Shell({ demoAllowed }: { demoAllowed: boolean }) {
     fill = true;
   } else if (path.startsWith("/anchor")) page = <AnchorPage />;
   else if (path.startsWith("/systems")) page = <SystemsPage />;
+  else if (path.startsWith("/reliability")) page = <ReliabilityPage />;
+  else if (path.startsWith("/notifications")) page = <NotificationsPage />;
   else if (path === "/apps/desktop") {
     page = <RemoteDesktopPage />;
     fill = true;

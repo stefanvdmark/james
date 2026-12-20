@@ -241,7 +241,11 @@ export function systemdShow(units: string[], boot: number | null, timeoutMs = 40
   return new Promise((resolve) => {
     execFile("systemctl", ["show", "--no-pager", `--property=${PROPS.join(",")}`, "--", ...valid], { timeout: timeoutMs, env: { PATH: "/usr/bin:/bin" }, maxBuffer: 256 * 1024 }, (err, stdout) => {
       const text = String(stdout ?? "");
-      if (err && !text.trim()) return resolve({ states: new Map(), error: describeError(err) });
+      if (err && !text.trim()) {
+        const e = err as NodeJS.ErrnoException & { killed?: boolean };
+        const why = e.code === "ENOENT" ? "systemctl is not installed" : e.killed ? "systemctl timed out" : /System has not been booted with systemd|Failed to connect to bus/i.test(String(err)) ? "systemd is not running here" : describeError(err).split("\n")[0]!.slice(0, 120);
+        return resolve({ states: new Map(), error: why });
+      }
       resolve({ states: parseSystemctlShow(text, valid, boot), error: null });
     });
   });

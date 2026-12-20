@@ -232,7 +232,10 @@ export const ServiceProbeSchema = z
     checks: z.array(CheckSpecSchema).min(1).max(6).optional(),
     /** Include in the Reliability dashboard and service events. */
     monitor: z.boolean().default(true),
-    /** Severity of a failure event. */
+    /**
+     * Severity of a failure event. INFO marks a service that may be stopped on purpose
+     * (a desktop app): it is recorded, never pushed by default, and counts as "degraded" at most.
+     */
     severity: severity.default("WARNING"),
     /** UI route ("/apps", "/helm") or app id to open from the dashboard. */
     link: z.string().max(200).optional(),
@@ -566,6 +569,11 @@ export const SecretsSchema = z.object({
   /** Token of the james_bridge_pi OpenCPN plugin (from ~/.var/app/org.opencpn.OpenCPN/config/opencpn/plugins/james_bridge/token for the Flatpak, ~/.opencpn/... otherwise). */
   opencpnBridgeToken: z.string().min(32).max(200).optional(),
   /** Shared secret for the external heartbeat receiver (Bearer token and HMAC key). */
+  /**
+   * Optional separate Home Assistant token used only for notify calls (a dedicated HA user,
+   * revocable on its own). Falls back to homeassistantToken.
+   */
+  homeassistantNotifyToken: z.string().min(20).max(1000).optional(),
   heartbeatToken: z.string().min(16).max(400).optional(),
 });
 export type Secrets = z.infer<typeof SecretsSchema>;

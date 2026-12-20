@@ -26,19 +26,19 @@ start the service on a busy port.
 On a development machine (Node 24, pnpm 10):
 
 ```bash
-pnpm install && pnpm package:marine     # → dist/interface/james-interface-0.3.0.tar.gz (~0.7 MB)
-scp dist/interface/james-interface-0.3.0.tar.gz <user>@100.87.195.45:
+pnpm install && pnpm package:marine     # → dist/interface/james-interface-0.4.0.tar.gz (~1.1 MB)
+scp dist/interface/james-interface-0.4.0.tar.gz <user>@100.87.195.45:
 ```
 
 On the Pi:
 
 ```bash
-tar -xzf james-interface-0.3.0.tar.gz && cd james-interface-0.3.0
+tar -xzf james-interface-0.4.0.tar.gz && cd james-interface-0.4.0
 sudo ./install.sh            # installs files only; does not start anything
 ```
 
 The installer creates the system user `james-interface` (no login, no home), copies the
-release to `/opt/james-interface/releases/0.3.0` with `/opt/james-interface/current` pointing
+release to `/opt/james-interface/releases/0.4.0` with `/opt/james-interface/current` pointing
 at it, creates `/etc/james-interface` (config, env file, an empty `secrets.json` with mode 600)
 and `/var/lib/james-interface` (state), and installs — but does not enable —
 `james-interface.service`.
@@ -124,7 +124,7 @@ Stop the foreground process with Ctrl-C.
 ## 4. Enable the service
 
 ```bash
-cd ~/james-interface-0.3.0 && sudo ./install.sh --enable
+cd ~/james-interface-0.4.0 && sudo ./install.sh --enable
 systemctl status james-interface
 journalctl -u james-interface -f          # logs
 curl -s http://127.0.0.1:8090/api/v1/health
@@ -213,6 +213,70 @@ with `sudo -u pi ./install.sh --uninstall` in `opencpn-bridge/` and restart Open
 `navigation-commands` file) on the boat until route activation has been checked against the
 autopilot setup.
 
+## Reliability dashboard and notifications (0.4)
+
+Installing this release adds the **Health** page, the bell and the Notification Center. Nothing
+else has to change: all new configuration sections have defaults, the existing
+`james.config.json` keeps parsing, and the installer never overwrites it. With an unchanged
+config you get system, connectivity and history monitoring of the services already listed,
+in-app notifications only, no backup status, no heartbeat and no push.
+
+To use the new features, first keep a copy of the working configuration (needed for rollback):
+
+```bash
+sudo cp -p /etc/james-interface/james.config.json /etc/james-interface/james.config.json.pre-0.4
+```
+
+Then compare your config with the new `config/james.config.example.json`:
+
+1. `sudo -u james-interface node /opt/james-interface/current/server.mjs discover-services` and
+   rewrite `system.services` with `checks` (see RELIABILITY.md). Keep unit and process names
+   exactly as listed on this Pi.
+2. Optional: `connectivity` (internet targets), `backup` (status file), `rules` (battery
+   thresholds for your bank).
+3. Optional: Home Assistant push — read the migration section in NOTIFICATIONS.md **before**
+   adding channels, so alarms already pushed by HA automations are not sent twice.
+4. Optional: external heartbeat — only with a receiver you control
+   (`set-heartbeat-token --generate`, then `heartbeat.url` and `enabled`).
+5. `check-config`, then `sudo systemctl restart james-interface`.
+
+New files in `/var/lib/james-interface`: `events.jsonl` (notification history, bounded),
+`history.json.gz` (metric history, ~tens of KB), `reliability-state.json`, `identity.json`.
+The unit file is unchanged: no new privileges, paths or capabilities are needed.
+
+**Manual acceptance checklist** (on the boat, after an approved deployment):
+
+- [ ] Health page loads on desktop, iPhone and iPad; the verdict matches reality.
+- [ ] Every service shows a real state; a unit name typo shows *unknown*, not healthy.
+- [ ] Stop James for 5 minutes (`systemctl stop`), start it: the timeline shows the restart and
+      the history shows a gap, not zeros.
+- [ ] Internet: unplug the uplink for 5 minutes: *internet lost* after ~2 minutes, recovery
+      after it returns, both in the timeline; no repeated pushes.
+- [ ] Send a test notification in-app and (if configured) to each HA recipient; the phone shows
+      `[TEST]`; the result says *submitted*.
+- [ ] With Home Assistant stopped, a test to HA shows *retrying* with the next attempt time.
+- [ ] Each simulation appears labelled SIMULATION and does not change the health verdict;
+      *System recovery* resolves them. Nothing on board reacted.
+- [ ] Reboot the Pi: boot event in the timeline, notification history still there.
+- [ ] Bell counter updates without reloading; acknowledging an alarm keeps it active.
+- [ ] `/api/v1/reliability/overhead` and `systemctl status james-interface` show memory well
+      below the unit's 256 MB limit.
+- [ ] Existing pages (Overview, Helm, Anchor, Systems, Apps, Remote desktop) work as before.
+
+**Rollback**: `sudo ./uninstall.sh --previous` switches back to the previous release. The new
+files in `/var/lib/james-interface` are ignored by older releases and can stay (or be removed:
+`events.jsonl`, `history.json.gz`, `reliability-state.json`, `identity.json`). The previous
+release ignores the new top-level sections, but it requires `kind` on every service: if you
+rewrote `system.services` with `checks`, restore the copy before restarting:
+
+```bash
+sudo cp -p /etc/james-interface/james.config.json.pre-0.4 /etc/james-interface/james.config.json
+sudo ./uninstall.sh --previous
+```
+
+If you enabled HA push for a category, re-enable the corresponding HA automation when rolling
+back.
+
 ## Upgrade, rollback, removal
 
 ```bash
@@ -233,7 +297,7 @@ sudo tailscale serve --https=8443 off   # if you added the Serve mapping
 | `/etc/james-interface/james.config.json` | root:james-interface 640 | configuration (no secrets) |
 | `/etc/james-interface/james-interface.env` | root:james-interface 640 | paths, log level |
 | `/etc/james-interface/secrets.json` | james-interface 600 | password hash, HA token, Signal K token |
-| `/var/lib/james-interface/` | james-interface 750 | `vessel-mode.json`, `layouts.json` |
+| `/var/lib/james-interface/` | james-interface 750 | `vessel-mode.json`, `layouts.json`, `events.jsonl`, `history.json.gz`, `reliability-state.json`, `identity.json` |
 | `/etc/systemd/system/james-interface.service` | root 644 | the unit (enabled only with `--enable`) |
 | user `james-interface` | system account | no login shell, no home directory |
 

@@ -50,7 +50,7 @@ import { simulate } from "./notify/simulate.js";
 import { ReliabilityMonitor, type Readers } from "./reliability/monitor.js";
 import { Heartbeat } from "./reliability/heartbeat.js";
 
-export const VERSION = "0.3.0";
+export const VERSION = "0.4.0";
 export const SESSION_COOKIE = "james_session";
 const MAX_BODY = 64 * 1024;
 const MAX_STREAMS = 32;
@@ -147,7 +147,7 @@ export function createJamesServer(o: AppOptions): JamesServer {
   const events = new EventStore(o.dataDir, { ...config.notifications.storage, clock, log });
   const homeassistantNotifier = new HomeAssistantNotifier({
     url: config.homeassistant.url,
-    token: secrets.homeassistantToken ?? null,
+    token: secrets.homeassistantNotifyToken ?? secrets.homeassistantToken ?? null,
     enabled: config.notifications.homeassistant.enabled,
     recipients: config.notifications.homeassistant.recipients,
     timeoutSec: config.notifications.homeassistant.timeoutSec,

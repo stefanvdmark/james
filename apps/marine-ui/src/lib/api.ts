@@ -1,5 +1,18 @@
 import type { AppDefinition, AppStatus, Binding, Capabilities, Layout, MetricDef, SystemHealth, VesselMode, VesselModeState } from "@james/marine";
-import type { DemoScenario } from "@james/marine";
+import type {
+  ChannelInfo,
+  ChannelKind,
+  DemoScenario,
+  EventCategory,
+  HistoryRange,
+  HistoryResponse,
+  JamesEvent,
+  NotificationSummary,
+  NotificationTestResult,
+  ReliabilityOverview,
+  Severity,
+  SimulationKind,
+} from "@james/marine";
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) {
@@ -45,6 +58,53 @@ export interface DiscoveredEntity {
   lastUpdated: string | null;
 }
 
+/** Effective notification policy for one category (server-resolved, read-only in the UI). */
+export interface EffectivePolicy {
+  enabled: boolean;
+  minSeverity: Severity;
+  pushMinSeverity: Severity;
+  channels: ChannelKind[];
+  recipients: string[] | null;
+  cooldownSec: number;
+  repeatIntervalSec: number;
+  maxRepeats: number;
+  recovery: boolean;
+  escalation: { afterSec: number; channels: ChannelKind[] } | null;
+}
+
+export interface ChannelsResponse {
+  channels: ChannelInfo[];
+  mode: VesselMode;
+  policies: Record<EventCategory, EffectivePolicy>;
+  modes: Record<VesselMode, Record<EventCategory, EffectivePolicy>>;
+  retry: { maxAttempts: number; baseDelaySec: number; maxDelaySec: number; maxAgeSec: number };
+}
+
+export interface EventQuery {
+  state?: "active" | "resolved" | "all";
+  severity?: Severity[];
+  category?: EventCategory[];
+  simulated?: boolean;
+  dismissed?: boolean;
+  limit?: number;
+  before?: string;
+}
+
+function eventQs(q: EventQuery): string {
+  const p = new URLSearchParams();
+  if (q.state && q.state !== "all") p.set("state", q.state);
+  if (q.severity?.length) p.set("severity", q.severity.join(","));
+  if (q.category?.length) p.set("category", q.category.join(","));
+  if (q.simulated === false) p.set("simulated", "0");
+  if (q.dismissed) p.set("dismissed", "1");
+  if (q.limit) p.set("limit", String(q.limit));
+  if (q.before) p.set("before", q.before);
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
+type EventList = { events: JamesEvent[]; summary: NotificationSummary };
+
 export const api = {
   session: () => request<{ authRequired: boolean; authenticated: boolean }>("GET", "/api/v1/session"),
   login: (password: string) => request<{ authenticated: boolean }>("POST", "/api/v1/session/login", { password }),
@@ -55,5 +115,14 @@ export const api = {
   setMode: (mode: VesselMode) => request<VesselModeState>("PUT", "/api/v1/mode", { mode }),
   saveLayout: (layout: Layout) => request<Layout>("PUT", `/api/v1/layouts/${layout.id}`, layout),
   resetLayout: (kind: "helm" | "overview") => request<Layout>("DELETE", `/api/v1/layouts/${kind}`),
+  reliability: () => request<ReliabilityOverview>("GET", "/api/v1/reliability"),
+  history: (range: HistoryRange) => request<HistoryResponse>("GET", `/api/v1/reliability/history?range=${range}`),
+  notifications: (q: EventQuery = {}) => request<EventList>("GET", `/api/v1/notifications${eventQs(q)}`),
+  timeline: (q: EventQuery = {}) => request<EventList>("GET", `/api/v1/events${eventQs(q)}`),
+  notificationAction: (id: string, action: "ack" | "read" | "dismiss") => request<{ event: JamesEvent; summary: NotificationSummary }>("POST", `/api/v1/notifications/${id}/${action}`, {}),
+  readAll: () => request<{ marked: number; summary: NotificationSummary }>("POST", "/api/v1/notifications/read-all", {}),
+  channels: () => request<ChannelsResponse>("GET", "/api/v1/notifications/channels"),
+  testNotification: (b: { severity: Severity; channel: ChannelKind; recipient?: string; message?: string }) => request<NotificationTestResult>("POST", "/api/v1/notifications/test", b),
+  simulate: (kind: SimulationKind, deliver: boolean) => request<{ events: JamesEvent[]; summary: NotificationSummary }>("POST", "/api/v1/notifications/simulate", { kind, deliver }),
   haEntities: () => request<{ entities: DiscoveredEntity[] }>("GET", "/api/v1/homeassistant/entities"),
 };

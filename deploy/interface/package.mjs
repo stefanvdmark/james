@@ -33,7 +33,7 @@ const cp = (from, to) => fs.cpSync(from, to, { recursive: true });
 cp(path.join(server, "dist/server.mjs"), path.join(out, "app/server.mjs"));
 if (fs.existsSync(path.join(server, "dist/server.mjs.LEGAL.txt"))) cp(path.join(server, "dist/server.mjs.LEGAL.txt"), path.join(out, "app/server.mjs.LEGAL.txt"));
 cp(path.join(server, "dist/public"), path.join(out, "app/public"));
-for (const doc of ["README.md", "ARCHITECTURE.md", "DEPLOYMENT.md", "ROADMAP.md", "LICENSES.md", "API.md", "MAPPING.md", "TEST-REPORT.md", "NAVIGATION-EXPERIMENT.md"]) {
+for (const doc of ["README.md", "ARCHITECTURE.md", "DEPLOYMENT.md", "ROADMAP.md", "LICENSES.md", "API.md", "MAPPING.md", "TEST-REPORT.md", "NAVIGATION-EXPERIMENT.md", "RELIABILITY.md", "NOTIFICATIONS.md"]) {
   const f = path.join(root, "docs/interface", doc);
   if (fs.existsSync(f)) cp(f, path.join(out, "app", doc));
 }
