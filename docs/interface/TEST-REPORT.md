@@ -151,6 +151,38 @@ seen route, lost reply read back, follow; plus the old bridge's fallbacks); type
 Not validated on 5.14: the real Flatpak build and plugin load, the Raspberry Pi, iOS hardware,
 the real Weather Routing plugin, an autopilot setup (deliberately absent).
 
+## My Boat experiment (2026-12-22)
+
+Run in a cloud development container (Linux x86_64, Node 24.23.0, Chromium through Playwright 1.63), **not on the boat**.
+
+- `pnpm typecheck`, `pnpm lint`, `pnpm build:marine` and `pnpm package:marine` pass. `pnpm test`: 305 tests in 26 files
+  pass, 80 more than before My Boat.
+- `pnpm test:e2e:marine`: 9 owner journeys pass on a phone size (Pixel 7) and an iPad size (1180×820), 18 runs. Each starts
+  the built server with its own data folder.
+
+| Journey | Checked |
+| --- | --- |
+| First map | No plugin, all addresses other than James blocked and none tried. Boat, equipment, reload halfway, draft that confirms nothing, one answer, inverter placed on the plan and seen in 3D, still there after a server restart |
+| Import | Records read twice without doubles; James asks about a possible duplicate; a rejected suggestion stays rejected after a refresh; plugin removed; only `GET` requests sent |
+| Dependencies | "Starlink uses the inverter", "The cameras use Starlink for internet but have their own power supply"; the loss of the inverter explains lost remote viewing and keeps the cameras' own supply; correction by text, preview, accept, undo |
+| Edge cases | Unknown model, uncertain model, second owner with the same drawing, feature off, no WebGL, two people editing at once |
+
+The tests also check for sideways scrolling and for buttons under 44 px on the screens they visit.
+
+**Steps to a first diagram**: from opening My Boat with six kinds of equipment, one text field and 9 taps (boat, confirm, six
+tiles, show). That counts steps, not time; no owner has been timed.
+
+**Size**: the My Boat page is 20 kB gzipped, the detailed diagram 87 kB and the 3D view 148 kB, each loaded only when opened.
+
+![Plan on an iPad size](screenshots/boat-plan-ipad.png)
+
+Not verified:
+
+- A real iPad, iPhone or Pi. Safari, real touch and the speed of 3D there are unknown; Chromium drew 3D in software.
+- A real Signal K Wiring plugin. The import was tested against a stand-in built from the source of version 0.9.7.
+- The Bavaria 39 Cruiser drawing against a real boat. Room positions, and port or starboard, are illustrative.
+- The fetch part of the maintainer command against a real website. It was tested against a local page only.
+
 ## Resource usage (bench, x86_64)
 
 | Situation | James CPU | James RSS |

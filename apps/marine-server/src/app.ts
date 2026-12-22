@@ -25,6 +25,7 @@ import { VncProxy } from "./vnc.js";
 import { collectHealth } from "./system.js";
 import { Cached, probeHttp, probeTcp } from "./probes.js";
 import { NavigationController } from "./opencpn/controller.js";
+import { BoatController } from "./boat/controller.js";
 import type { NavCommand, NavStreamMessage, WeatherPlanInput } from "@james/marine";
 
 export const VERSION = "0.3.0";
@@ -48,6 +49,7 @@ export interface JamesServer {
   homeassistant: HomeAssistantAdapter | null;
   vnc: VncProxy | null;
   navigation: NavigationController | null;
+  boat: BoatController | null;
   close(): Promise<void>;
 }
 
@@ -106,6 +108,11 @@ export function createJamesServer(o: AppOptions): JamesServer {
 
   // Experimental Navigation view (OpenCPN). Nothing runs unless the flag is on.
   const navigation = config.experiments.navigation ? new NavigationController({ config, secrets, dataDir: o.dataDir, log, clock }) : null;
+
+  // Experimental My Boat map. Reads Signal K Wiring on request; never writes to it.
+  const boat = config.experiments.boatModel
+    ? new BoatController({ dataDir: o.dataDir, vesselName: config.vessel.name, signalk: { enabled: config.signalk.enabled, url: config.signalk.url, token: secrets.signalkToken ?? null }, demo: config.demo.enabled, log, clock })
+    : null;
 
   let streams = 0;
 
@@ -349,7 +356,7 @@ export function createJamesServer(o: AppOptions): JamesServer {
         layouts: { helm: store.layout("helm"), overview: store.layout("overview") },
         vnc: { enabled: Boolean(vnc), label: config.vnc.label },
         demo: { enabled: config.demo.enabled, scenarios: DEMO_SCENARIOS },
-        experiments: { navigation: Boolean(navigation) },
+        experiments: { navigation: Boolean(navigation), boatModel: Boolean(boat) },
         serverTime: clock(),
       });
     }
@@ -384,6 +391,11 @@ export function createJamesServer(o: AppOptions): JamesServer {
     if (p.startsWith("/api/v1/opencpn/")) {
       if (!navigation) return fail(res, 404, "not_found", "The Navigation experiment is not enabled.");
       return handleNavigation(req, res, p, method, navigation);
+    }
+    if (p === "/api/v1/boat" || p.startsWith("/api/v1/boat/")) {
+      if (!boat) return fail(res, 404, "not_found", "My Boat is not enabled.");
+      const r = await boat.handle(method, p.slice("/api/v1/boat".length), url.searchParams, () => readBody(req));
+      return json(res, r.status, r.body);
     }
     if (p === "/api/v1/homeassistant/entities" && method === "GET") {
       if (!homeassistant) return fail(res, 409, "not_configured", "Home Assistant is not configured.");
@@ -517,6 +529,7 @@ export function createJamesServer(o: AppOptions): JamesServer {
     homeassistant,
     vnc,
     navigation,
+    boat,
     async close() {
       clearInterval(sweep);
       await navigation?.stop();

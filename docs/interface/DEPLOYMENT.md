@@ -213,6 +213,11 @@ with `sudo -u pi ./install.sh --uninstall` in `opencpn-bridge/` and restart Open
 `navigation-commands` file) on the boat until route activation has been checked against the
 autopilot setup.
 
+## Optional: experimental My Boat
+
+Set `"experiments": { "boatModel": true }` in `james.config.json` and restart James; `false` switches it off again and keeps the
+data. Import, recovery and backup are in [MY-BOAT.md](MY-BOAT.md).
+
 ## Upgrade, rollback, removal
 
 ```bash
@@ -233,7 +238,7 @@ sudo tailscale serve --https=8443 off   # if you added the Serve mapping
 | `/etc/james-interface/james.config.json` | root:james-interface 640 | configuration (no secrets) |
 | `/etc/james-interface/james-interface.env` | root:james-interface 640 | paths, log level |
 | `/etc/james-interface/secrets.json` | james-interface 600 | password hash, HA token, Signal K token |
-| `/var/lib/james-interface/` | james-interface 750 | `vessel-mode.json`, `layouts.json` |
+| `/var/lib/james-interface/` | james-interface 750 | `vessel-mode.json`, `layouts.json`, `boat/` (My Boat, if used) |
 | `/etc/systemd/system/james-interface.service` | root 644 | the unit (enabled only with `--enable`) |
 | user `james-interface` | system account | no login shell, no home directory |
 

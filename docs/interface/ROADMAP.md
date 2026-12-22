@@ -42,6 +42,18 @@ leave experiment status:
    is OpenCPN's general undo); a remote interface for the Weather Routing plugin (compute,
    progress, result) — until then calculation stays in the plugin's own window.
 
+## Experiment — My Boat
+
+Built behind `experiments.boatModel` (off by default); see [MY-BOAT.md](MY-BOAT.md). Before it can leave experiment status:
+
+1. **Validate aboard**: the iPad and phones used on board, speed of the 3D view, and a real Signal K Wiring installation.
+2. **Watch owners use it**: time to the first diagram, and which questions they skip.
+3. **Check the Bavaria 39 Cruiser drawing** against a real boat, first of all which side the rooms are on.
+4. **More drawings**, each reviewed for accuracy and rights.
+5. **Dutch sentences** in Tell James, together with a multi-language interface.
+6. **Shared catalogue** (opt-in): owners can ask for a model, a person reviews it, boats receive versioned files that work
+   offline. Needs a decision on hosting, privacy and rights first.
+
 ## Production readiness — James Factory & Provisioning (P0 for commercial launch)
 
 Treat the current reference Pi as an engineering prototype, not a production image to clone

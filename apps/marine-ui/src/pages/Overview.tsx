@@ -9,6 +9,7 @@ import { openApp } from "../lib/apps";
 import { api } from "../lib/api";
 import { usePrefs } from "../lib/prefs";
 import { BatteryCard, ClimateTile, MetricRow } from "../components/widgets/Cards";
+import { MyBoatCard } from "../components/MyBoatCard";
 import { PageHeader } from "../components/Shell";
 import { Button, Card, DemoBadge, Dot, KeyValue, LoadingRows, Meter, Pill, StatusAlert } from "../components/common";
 
@@ -38,6 +39,7 @@ export function OverviewPage() {
         actions={prefs.demo ? <DemoBadge className="demo-stripes" /> : undefined}
       />
       <div className="grid gap-3 sm:gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 340px), 1fr))" }} data-testid="overview-grid">
+        {boot.experiments?.boatModel && <MyBoatCard firstUse />}
         {cards.map((c) => render[c]?.())}
       </div>
     </div>

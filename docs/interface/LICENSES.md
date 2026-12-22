@@ -23,6 +23,10 @@ so every package that can end up in the bundle has its licence text included).
 | react-remove-scroll, react-remove-scroll-bar, react-style-singleton, use-callback-ref, use-sidecar, get-nonce, detect-node-es | 2.7.2, 2.3.9, 2.2.3, 1.3.3, 1.1.3, 1.0.1, 1.1.0 | MIT | UI | scroll lock for sheets and selects (Radix dependencies) |
 | tslib | 2.9.1 | 0BSD | UI | helper runtime (Radix dependency) |
 | shadcn/ui component sources | new-york-v4 | MIT | UI | copied into `apps/marine-ui/src/components/ui/` from https://github.com/shadcn-ui/ui and adapted (touch sizes); this is how shadcn/ui is meant to be used |
+| @xyflow/react, @xyflow/system (React Flow) | 13.1.0, 1.0.2 | MIT | UI (lazy chunk) | detailed My Boat diagram; attribution stays visible |
+| classcat, zustand, use-sync-external-store, react-compiler-runtime | 5.0.5, 5.1.1, see lockfile, 1.0.0 | MIT | UI (lazy chunk) | React Flow dependencies |
+| d3-zoom, d3-drag, d3-selection, d3-interpolate, d3-transition, d3-color, d3-dispatch, d3-ease, d3-timer | 3.x | ISC (d3-ease: BSD-3-Clause) | UI (lazy chunk) | React Flow dependencies |
+| three (incl. its OrbitControls add-on) | 0.188.0 | MIT | UI (lazy chunk) | My Boat 3D view |
 | ws | 8.23.1 | MIT | server | WebSocket client/server (pure JS; optional native add-ons not used) |
 | zod | 4.6.7 | MIT | server | configuration validation |
 | Tailwind CSS (generated CSS) | 4.3.5 | MIT | UI | build-time; the generated stylesheet contains Tailwind's preflight |
@@ -52,11 +56,18 @@ talks to it over loopback HTTP and contains none of its code. Build dependencies
 | @playwright/test / Chromium (bench screenshots, e2e) | 1.63.0 | Apache-2.0 / BSD-3-Clause |
 | @types/* | — | MIT |
 
+## Boat drawings (My Boat)
+
+The templates in `packages/boat-catalogue/templates` are original illustrative geometry made for this repository from
+published main dimensions. No third-party drawing, picture or text is included. Files in `candidates/` are links for a
+maintainer and are not packaged.
+
 ## Boat software James integrates with (not bundled, not modified)
 
 | Software | Version on the boat / bench | Licence | How James uses it |
 | --- | --- | --- | --- |
 | Signal K server | 2.38.0 | Apache-2.0 | REST + WebSocket, read-only subscription |
+| Signal K Wiring (Signal K plugin) | 0.9.7 (source inspected; stand-in in tests) | MIT | My Boat reads its resources with GET; no code included |
 | Hoeken's Anchor Alarm (Signal K plugin) | 2.13.3 on the bench | Apache-2.0 | reads `navigation.anchor.*`; links/embeds its web app |
 | Freeboard-SK | 3.5.0 on the bench | Apache-2.0 | linked / embedded web app |
 | OpenCPN | 5.14.2 on the bench (5.8.4 earlier); Flathub 5.14.2-1 aboard | GPL-2.0-or-later | shown through VNC (screen pixels); with the Navigation experiment also through the separate GPL bridge plugin above and, on ≥ 5.10, its REST server; no OpenCPN code in James |

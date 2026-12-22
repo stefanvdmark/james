@@ -33,6 +33,8 @@ jobs:
         run: |
           pnpm exec playwright install --with-deps chromium
           pnpm test:e2e
+      - name: My Boat owner journeys (Playwright)
+        run: pnpm build:marine && pnpm test:e2e:marine
 
   container:
     name: Container image (amd64, not published)

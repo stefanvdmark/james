@@ -1,0 +1,16 @@
+{
+ "schema": "james.boat-candidate",
+ "id": "bavaria-39-cruiser-brochure",
+ "model": "Bavaria 39 Cruiser",
+ "variant": null,
+ "sourceUrl": "https://www.yachtcharter-mueller.at/wp-content/uploads/2016/08/Bav-39C.pdf#page=2",
+ "foundOn": "https://www.yachtcharter-mueller.at/wp-content/uploads/2016/08/Bav-39C.pdf",
+ "attribution": "Yachtcharter Müller",
+ "retrievedAt": "2026-12-22T00:00:00.000Z",
+ "format": "pdf",
+ "view": "plan-and-profile",
+ "reviewStatus": "needs-review",
+ "reusePermission": "unknown",
+ "sha256": null,
+ "note": "Supplied by the product owner: page 2 contains a profile and plan. Not downloaded; generation, layout and redistribution rights still have to be checked."
+}

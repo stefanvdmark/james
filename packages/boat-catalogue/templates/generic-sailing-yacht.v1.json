@@ -1,0 +1,356 @@
+{
+ "schema": "james.boat-template",
+ "id": "generic-sailing-yacht",
+ "version": 1,
+ "make": null,
+ "family": null,
+ "model": "Sailing yacht",
+ "generation": null,
+ "variant": "General outline",
+ "aliases": [],
+ "years": null,
+ "generic": true,
+ "accuracy": "approximate",
+ "accuracyNote": "A general outline of a cruising yacht of about 10.5 m. It is not a drawing of your boat.",
+ "dimensions": {
+  "length": 10.5,
+  "beam": 3.4,
+  "draft": 1.7
+ },
+ "hull": {
+  "stations": [
+   {
+    "x": 0,
+    "halfBeam": 1.1,
+    "bottom": 0.15,
+    "sheer": 1.05
+   },
+   {
+    "x": 1,
+    "halfBeam": 1.28,
+    "bottom": 0,
+    "sheer": 1.04
+   },
+   {
+    "x": 2.5,
+    "halfBeam": 1.5,
+    "bottom": -0.25,
+    "sheer": 1.05
+   },
+   {
+    "x": 4,
+    "halfBeam": 1.66,
+    "bottom": -0.42,
+    "sheer": 1.07
+   },
+   {
+    "x": 5.5,
+    "halfBeam": 1.7,
+    "bottom": -0.5,
+    "sheer": 1.1
+   },
+   {
+    "x": 7,
+    "halfBeam": 1.5,
+    "bottom": -0.45,
+    "sheer": 1.15
+   },
+   {
+    "x": 8.3,
+    "halfBeam": 1.08,
+    "bottom": -0.3,
+    "sheer": 1.21
+   },
+   {
+    "x": 9.4,
+    "halfBeam": 0.58,
+    "bottom": 0,
+    "sheer": 1.27
+   },
+   {
+    "x": 10.1,
+    "halfBeam": 0.22,
+    "bottom": 0.45,
+    "sheer": 1.31
+   },
+   {
+    "x": 10.5,
+    "halfBeam": 0.03,
+    "bottom": 0.95,
+    "sheer": 1.34
+   }
+  ],
+  "keel": {
+   "x0": 4.3,
+   "x1": 6.0,
+   "depth": -1.7
+  },
+  "mastX": 6.3,
+  "coachroof": {
+   "x0": 3.3,
+   "x1": 8.0,
+   "halfWidth": 0.95,
+   "height": 0.45
+  }
+ },
+ "zones": [
+  {
+   "id": "stern",
+   "label": "Stern and arch",
+   "box": {
+    "x0": -0.2,
+    "x1": 0.4,
+    "y0": -1.0,
+    "y1": 1.0,
+    "z0": 1.05,
+    "z1": 2.4
+   },
+   "aliases": [
+    "stern",
+    "arch",
+    "stern rail",
+    "pushpit",
+    "transom",
+    "davits"
+   ]
+  },
+  {
+   "id": "cockpit",
+   "label": "Cockpit",
+   "box": {
+    "x0": 0.4,
+    "x1": 3.2,
+    "y0": -0.55,
+    "y1": 0.55,
+    "z0": 0.6,
+    "z1": 1.5
+   },
+   "aliases": [
+    "cockpit",
+    "helm",
+    "wheel",
+    "tiller",
+    "steering"
+   ],
+   "landmark": "Where you steer"
+  },
+  {
+   "id": "aft-cabin-port",
+   "label": "Aft area, port",
+   "box": {
+    "x0": 0.8,
+    "x1": 3.6,
+    "y0": 0.55,
+    "y1": 1.6,
+    "z0": -0.2,
+    "z1": 1.0
+   },
+   "aliases": [
+    "port aft cabin",
+    "aft cabin port",
+    "aft cabin",
+    "quarter berth"
+   ]
+  },
+  {
+   "id": "aft-cabin-starboard",
+   "label": "Aft area, starboard",
+   "box": {
+    "x0": 0.8,
+    "x1": 3.6,
+    "y0": -1.6,
+    "y1": -0.55,
+    "z0": -0.2,
+    "z1": 1.0
+   },
+   "aliases": [
+    "starboard aft cabin",
+    "aft cabin starboard",
+    "cockpit locker",
+    "lazarette"
+   ]
+  },
+  {
+   "id": "engine",
+   "label": "Engine area",
+   "box": {
+    "x0": 3.2,
+    "x1": 4.1,
+    "y0": -0.55,
+    "y1": 0.55,
+    "z0": -0.4,
+    "z1": 0.55
+   },
+   "aliases": [
+    "engine",
+    "engine room",
+    "engine compartment",
+    "engine bay"
+   ],
+   "landmark": "Behind the steps"
+  },
+  {
+   "id": "nav-table",
+   "label": "Navigation table",
+   "box": {
+    "x0": 3.7,
+    "x1": 4.8,
+    "y0": 0.6,
+    "y1": 1.6,
+    "z0": -0.35,
+    "z1": 1.3
+   },
+   "aliases": [
+    "navigation table",
+    "nav table",
+    "chart table",
+    "nav station",
+    "chart desk"
+   ],
+   "landmark": "The chart table"
+  },
+  {
+   "id": "galley",
+   "label": "Galley",
+   "box": {
+    "x0": 3.7,
+    "x1": 5.1,
+    "y0": -1.65,
+    "y1": -0.6,
+    "z0": -0.35,
+    "z1": 1.4
+   },
+   "aliases": [
+    "galley",
+    "kitchen",
+    "stove",
+    "sink"
+   ],
+   "landmark": "The kitchen"
+  },
+  {
+   "id": "saloon",
+   "label": "Saloon",
+   "box": {
+    "x0": 5.1,
+    "x1": 7.2,
+    "y0": -1.6,
+    "y1": 1.6,
+    "z0": -0.4,
+    "z1": 1.5
+   },
+   "aliases": [
+    "saloon",
+    "salon",
+    "settee",
+    "sofa",
+    "dinette",
+    "living area"
+   ]
+  },
+  {
+   "id": "mast",
+   "label": "Mast",
+   "box": {
+    "x0": 6.15,
+    "x1": 6.45,
+    "y0": -0.15,
+    "y1": 0.15,
+    "z0": 1.55,
+    "z1": 2.9
+   },
+   "aliases": [
+    "mast",
+    "mast base",
+    "masthead"
+   ]
+  },
+  {
+   "id": "head-forward",
+   "label": "Head",
+   "box": {
+    "x0": 7.25,
+    "x1": 8.1,
+    "y0": 0.35,
+    "y1": 1.25,
+    "z0": -0.3,
+    "z1": 1.3
+   },
+   "aliases": [
+    "head",
+    "heads",
+    "toilet",
+    "bathroom"
+   ]
+  },
+  {
+   "id": "forward-cabin",
+   "label": "Forward cabin",
+   "box": {
+    "x0": 7.25,
+    "x1": 9.7,
+    "y0": -1.1,
+    "y1": 1.1,
+    "z0": -0.25,
+    "z1": 1.3
+   },
+   "aliases": [
+    "forward cabin",
+    "front cabin",
+    "fore cabin",
+    "v berth",
+    "vberth"
+   ]
+  },
+  {
+   "id": "anchor-locker",
+   "label": "Anchor locker",
+   "box": {
+    "x0": 9.7,
+    "x1": 10.4,
+    "y0": -0.35,
+    "y1": 0.35,
+    "z0": 0.45,
+    "z1": 1.3
+   },
+   "aliases": [
+    "anchor locker",
+    "chain locker",
+    "bow locker"
+   ],
+   "landmark": "At the bow"
+  }
+ ],
+ "views": {
+  "top": {
+   "originU": 50,
+   "originV": 230,
+   "unitsPerMetre": 100,
+   "directionU": 1,
+   "directionV": -1,
+   "width": 1150,
+   "height": 460
+  },
+  "side": {
+   "originU": 50,
+   "originV": 330,
+   "unitsPerMetre": 100,
+   "directionU": 1,
+   "directionV": -1,
+   "width": 1150,
+   "height": 550
+  }
+ },
+ "assets": [],
+ "provenance": {
+  "author": "James (Rumbline)",
+  "method": "Original generic geometry.",
+  "sources": []
+ },
+ "review": {
+  "status": "approved",
+  "by": "James project (illustrative geometry)",
+  "at": "2026-12-22",
+  "note": "Generic outline."
+ }
+}

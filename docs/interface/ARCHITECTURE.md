@@ -107,6 +107,14 @@ small, the Radix-based slide-out panel (`SheetPanel.tsx`) and the phone split pi
 `DataStore` holds a single WebSocket for the whole app; components subscribe per metric, and
 one shared 1 Hz tick re-evaluates freshness, so stale states appear without new data.
 
+### My Boat (experiment)
+
+`packages/marine/src/boat` holds the model and all logic as pure functions (rules, questions, import, text reader, undo), so
+browser, server and tests share it. The server (`src/boat/`) owns the file, checks the revision and is the only part that
+talks to Signal K. The browser sends small operations, never a whole map. React Flow and three.js are separate chunks that
+load with the detailed diagram and the 3D view. `packages/boat-catalogue` is a build-time package; the bundle contains only
+its approved templates. Details: [MY-BOAT.md](MY-BOAT.md).
+
 ## Data flow and freshness
 
 ```
@@ -165,7 +173,9 @@ sees and controls.
 - **Iframes only where upstream allows it.** Freeboard-SK and the Anchor Alarm webapp send no
   frame-blocking headers (checked on Signal K 2.38), so they can be shown inside James. Home
   Assistant and the Signal K admin open in a new tab; James does not strip upstream headers.
-- **No database.** Two small JSON files are enough for mode and layouts.
+- **No database.** Small JSON files are enough for mode, layouts and the My Boat map.
+- **My Boat keeps its own model instead of writing to Signal K Wiring.** Dependencies ("the cameras need Starlink") are not
+  cables, and an owner must be able to start without the plugin.
 - **OpenCPN through a plugin, not screen automation.** OpenCPN has no external API for state;
   a small loopback plugin gives exact state, chart moves and (5.14 API) route mode, follow and
   route activation. A key is sent only where OpenCPN has no API (undo last route point) and
