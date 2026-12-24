@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
-import { isActive, markerFor, stationAt, toScene, type BoatTemplate, type Installation } from "@james/marine/boat";
+import { CABIN_FLOOR, FIXTURE_HEIGHT, insideHull, isActive, markerFor, rigLines, stationAt, toScene, type BoatTemplate, type Installation } from "@james/marine/boat";
 import { cn } from "@/lib/utils";
 import { IconButton, StatusAlert } from "../../components/common";
 import { usePrefs } from "../../lib/prefs";
@@ -65,6 +65,41 @@ function zoneGeometry(t: BoatTemplate, b: BoatTemplate["zones"][number]["box"]):
   g.setAttribute("position", new THREE.Float32BufferAttribute(ribs.flat(2), 3));
   g.setIndex(idx);
   return g;
+}
+/** Inside of the hull at a point, for the same curve as hullGeometry. */
+function hullHeightAt(t: BoatTemplate, x: number, y: number): number {
+  const s = stationAt(t, x);
+  const cos = Math.min(1, Math.abs(y) / Math.max(0.05, s.halfBeam)) ** (1 / 0.7);
+  return s.sheer - (s.sheer - s.bottom) * Math.sqrt(1 - cos * cos) ** 0.8;
+}
+
+/** Furniture as low solids and bulkheads as see-through walls, all standing on the cabin floor. */
+function interior(t: BoatTemplate, ink: THREE.Color, tint: THREE.Color): THREE.Object3D[] {
+  const wood = new THREE.MeshStandardMaterial({ color: tint, transparent: true, opacity: 0.3, roughness: 0.9, side: THREE.DoubleSide, depthWrite: false });
+  const wall = new THREE.MeshBasicMaterial({ color: ink, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false });
+  const ink3 = new THREE.LineBasicMaterial({ color: ink, transparent: true, opacity: 0.45 });
+  return (t.fixtures ?? []).flatMap((f): THREE.Object3D[] => {
+    const height = FIXTURE_HEIGHT[f.kind];
+    if (f.kind === "bulkhead") {
+      return f.shape.slice(1).map((b, i) => {
+        const a = f.shape[i]!;
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute([[a, 0], [b, 0], [b, height!], [a, height!]].flatMap(([p, h]) => toScene({ x: (p as number[])[0]!, y: (p as number[])[1]!, z: Math.max(CABIN_FLOOR, stationAt(t, (p as number[])[0]!).bottom) + (h as number) })), 3));
+        g.setIndex([0, 1, 2, 0, 2, 3]);
+        return new THREE.Mesh(g, wall);
+      });
+    }
+    if (height === null && f.kind !== "floor") return [];
+    const pts = insideHull(t, f.shape);
+    const mid = [0, 1].map((k) => pts.reduce((n, p) => n + p[k]!, 0) / pts.length);
+    // Near the hull side the hull is higher, so lockers stand on the hull instead of the floor.
+    const base = Math.max(CABIN_FLOOR, hullHeightAt(t, mid[0]!, f.kind === "floor" ? 0 : mid[1]!));
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), { depth: height === null ? 0.01 : Math.max(0.05, CABIN_FLOOR + height - base), bevelEnabled: false });
+    // Drawn flat as (x, y) and raised along z: turn it so that z points up in the scene.
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, base, 0);
+    return [new THREE.Mesh(g, f.kind === "floor" ? wall : wood), new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), ink3)];
+  });
 }
 const line = (pts: { x: number; y: number; z: number }[]) => new THREE.BufferGeometry().setFromPoints(pts.map((p) => new THREE.Vector3(...toScene(p))));
 function dispose(o: THREE.Object3D) {
@@ -135,8 +170,11 @@ export default function View3D({ inst, template: t, selected, highlight, onSelec
       k.position.set(...toScene({ x: (keel.x0 + keel.x1) / 2, y: 0, z: (keel.depth - 0.45) / 2 }));
       boat.add(k);
     }
-    if (mastX !== null) boat.add(new THREE.Line(line([{ x: mastX, y: 0, z: -0.3 }, { x: mastX, y: 0, z: 3.6 }]), edge));
-    for (const z of t.zones.filter((q) => q.id !== "mast" && q.id !== "stern")) {
+    const rig = rigLines(t);
+    if (rig) for (const l of [...rig.spars, ...rig.stays]) boat.add(new THREE.Line(line(l.map(([x, z]) => ({ x, y: 0, z }))), edge));
+    else if (mastX !== null) boat.add(new THREE.Line(line([{ x: mastX, y: 0, z: -0.3 }, { x: mastX, y: 0, z: 3.6 }]), edge));
+    boat.add(...interior(t, color("--foreground"), color("--primary")));
+    for (const z of t.zones.filter((q) => q.id !== "mast" && q.id !== "stern" && !t.fixtures?.length)) {
       const g = zoneGeometry(t, z.box);
       const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: color("--primary"), transparent: true, opacity: 0.05, depthWrite: false }));
       const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), new THREE.LineBasicMaterial({ color: color("--primary"), transparent: true, opacity: 0.35 }));

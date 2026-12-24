@@ -151,12 +151,12 @@ seen route, lost reply read back, follow; plus the old bridge's fallbacks); type
 Not validated on 5.14: the real Flatpak build and plugin load, the Raspberry Pi, iOS hardware,
 the real Weather Routing plugin, an autopilot setup (deliberately absent).
 
-## My Boat experiment (2026-12-22)
+## My Boat experiment (2026-12-22, updated 2026-12-24)
 
 Run in a cloud development container (Linux x86_64, Node 24.23.0, Chromium through Playwright 1.63), **not on the boat**.
 
-- `pnpm typecheck`, `pnpm lint`, `pnpm build:marine` and `pnpm package:marine` pass. `pnpm test`: 305 tests in 26 files
-  pass, 80 more than before My Boat.
+- `pnpm typecheck`, `pnpm lint`, `pnpm build:marine` and `pnpm package:marine` pass. `pnpm test`: 313 tests in 26 files
+  pass, 88 more than before My Boat.
 - `pnpm test:e2e:marine`: 9 owner journeys pass on a phone size (Pixel 7) and an iPad size (1180×820), 18 runs. Each starts
   the built server with its own data folder.
 
@@ -180,7 +180,7 @@ Not verified:
 
 - A real iPad, iPhone or Pi. Safari, real touch and the speed of 3D there are unknown; Chromium drew 3D in software.
 - A real Signal K Wiring plugin. The import was tested against a stand-in built from the source of version 0.9.7.
-- The Bavaria 39 Cruiser drawing against a real boat. Room positions, and port or starboard, are illustrative.
+- The Bavaria 39 Cruiser drawing against a real boat. Port and starboard follow the owner's drawings; sizes are estimates.
 - The fetch part of the maintainer command against a real website. It was tested against a local page only.
 
 ## Resource usage (bench, x86_64)

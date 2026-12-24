@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createLocalCatalogue } from "@james/marine/boat";
-import { importTemplate, ingest, readCandidates, type CatalogueDirs, type Source } from "../src/ingest.js";
+import { draftFromSpecs, importTemplate, ingest, readCandidates, type CatalogueDirs, type Source } from "../src/ingest.js";
 import { loadTemplates } from "../src/load.js";
 import { checkUrl, fetchBounded, isPublicAddress, robotsAllows } from "../src/net.js";
 
@@ -109,5 +109,40 @@ describe("reviewed templates", () => {
     expect(templates.some((t) => t.id === "example-40")).toBe(false);
     expect(problems[0]).toMatch(/not approved/);
     expect(() => importTemplate(variant({}, { by: null }), dirs)).toThrow(/reviewer/);
+  });
+});
+
+describe("specifications", () => {
+  const example = path.resolve(here, "../specs/example.json");
+  const write = (change: object) => {
+    const f = path.join(path.dirname(dirs.templates), "specs.json");
+    fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(example, "utf8")), ...change }));
+    return f;
+  };
+  it("turns main dimensions into a draft that cannot ship unreviewed", () => {
+    const t = draftFromSpecs(example, dirs, sources);
+    expect(t).toMatchObject({ id: "example-40", dimensions: { length: 12.2, beam: 3.95, draft: 2 }, fixtures: [], review: { status: "needs-review" }, generic: false });
+    expect(Math.max(...t.hull.stations.map((s) => s.halfBeam)) * 2).toBeCloseTo(3.95, 1);
+    expect(t.hull.keel!.depth).toBe(-2);
+    expect(t.rig!.boom.endX).toBeCloseTo(t.hull.mastX! - 4.9, 1);
+    const f = path.join(path.dirname(dirs.templates), "draft.json");
+    fs.writeFileSync(f, JSON.stringify(t));
+    expect(() => importTemplate(f, dirs)).toThrow(/not been approved/);
+  });
+  it("reads feet and works without rig, waterline or draft", () => {
+    const t = draftFromSpecs(write({ units: "ft", loa: 40, beam: 13, lwl: null, draft: null, rig: null }), dirs, sources);
+    expect(t.dimensions).toEqual({ length: 12.19, beam: 3.96, draft: null });
+    expect(t.rig).toBeNull();
+  });
+  it("refuses impossible figures and a licence nobody recorded", () => {
+    expect(() => draftFromSpecs(write({ beam: 14 }), dirs, sources)).toThrow(/do not fit/);
+    expect(() => draftFromSpecs(write({ source: { name: "X", url: "https://boats.example/x", obtained: "licensed", at: "2026-12-24" } }), dirs, sources)).toThrow(/No permission/);
+  });
+  it("never contacts a source that forbids automated reading", async () => {
+    const shippedSources = JSON.parse(fs.readFileSync(path.resolve(here, "../sources.json"), "utf8")) as Source[];
+    let calls = 0;
+    const net = await site((_q, s) => void (calls++, s.writeHead(200).end()));
+    await expect(ingest({ model: "Example 40", url: "https://sailboatdata.com/sailboat/example-40/" }, dirs, shippedSources, net)).rejects.toThrow(/does not allow automated reading/);
+    expect(calls).toBe(0);
   });
 });

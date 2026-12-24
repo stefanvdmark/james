@@ -10,6 +10,8 @@ My Boat describes the boat. It does not switch or control anything, and it does 
 | --- | --- | --- | --- |
 | ![](screenshots/boat-equipment-phone.png) | ![](screenshots/boat-draft-phone.png) | ![](screenshots/boat-plan-phone.png) | ![](screenshots/boat-3d-phone.png) |
 
+![The drawing of the Bavaria 39 Cruiser in the preview](screenshots/boat-choose-ipad.png)
+
 ## Try it on a computer
 
 Needs Node.js 24 and pnpm (see [README.md](README.md)).
@@ -140,31 +142,52 @@ API: [API.md](API.md#my-boat-experiment--apiv1boat).
 
 | Drawing | Accuracy |
 | --- | --- |
-| Bavaria 39 Cruiser, 3 cabins and 2 heads, 2005–2007 | **Approximate.** Length, beam and draft are published figures. The hull shape and room sizes are our own illustration. **Which side the galley, navigation table and heads are on has not been verified** |
+| Bavaria 39 Cruiser, 3 cabins and 2 heads, 2005–2007 | **Approximate.** Length, beam and draft are published figures. Which side the rooms are on, the furniture and the proportions of hull and rig follow two layout drawings the product owner supplied. Nothing was measured on board |
 | Sailing yacht, general outline (10.5 m) | Not a drawing of any boat |
 
 "Bavaria 39" was used for several generations. James asks "Does this look like your boat?" and offers "I'm not sure" and a
 general outline. James never changes the chosen drawing or its version by itself. When the owner changes it, equipment and
 connections stay, and places that do not exist in the new drawing are listed for review.
 
+A drawing can hold the interior (`fixtures`), the rig (`rig`) and the deck house and windows (`profile`), all in metres. Plan, the
+preview and 3D draw them with James' own symbols. All three are optional: without them James shows the outline and the zones.
+Under **From the side**, "Show the whole mast" makes room for equipment high up, such as radar or a wind sensor.
+
 ### Adding a drawing (maintainers)
 
 This runs on a developer's computer, never on the boat.
 
 ```bash
-pnpm --filter @james/boat-catalogue catalogue list
-pnpm --filter @james/boat-catalogue catalogue ingest --model "Bavaria 39 Cruiser" --url https://www.example.com/layout
-pnpm --filter @james/boat-catalogue catalogue import my-reviewed-template.json
+alias catalogue='pnpm --filter @james/boat-catalogue catalogue'
+catalogue list
+catalogue ingest --model "Example 40" --url https://www.example.com/layout   # find reference drawings
+catalogue draft my-specs.json --out my-boat.json                             # outline and rig from the main dimensions
+catalogue import my-boat.json                                                # after review
 ```
 
-- `ingest` checks the catalogue first. It fetches only hosts listed in `sources.json`, respects `robots.txt`, limits size
-  and time, and refuses private network addresses and unsafe redirects. It saves **references** (page, link, attribution,
-  reuse status) in `candidates/`, never the pictures themselves. `--file` reads a saved page instead.
-- A person draws or checks the geometry and the rights, and sets `review.status` to `approved`.
-- `import` validates it and refuses to overwrite an existing version: a correction is a new version.
-- `pnpm build:marine` packages approved drawings only. Candidates never ship.
+1. **Main dimensions.** Copy `packages/boat-catalogue/specs/example.json` and fill in length, waterline, beam, draft and the rig
+   measures I, J, P and E, in metres or feet, with the source. `draft` makes a hull and a rig of that size. Specifications say nothing
+   about the layout, so the draft has general rooms, no furniture and status `needs-review`.
+2. **Layout.** A person places the real rooms and furniture, using a layout drawing as a reference, and checks the result.
+3. **Review.** Set `review.status` to `approved`, with name and date. `import` validates the file and refuses to overwrite an existing
+   version: a correction is a new version. `pnpm build:marine` packages approved drawings only.
 
-The Müller brochure of the Bavaria 39 Cruiser is stored as a link only. Nothing was copied from it.
+`ingest` checks the catalogue first. It fetches only hosts listed in `sources.json`, respects `robots.txt`, limits size and time, and
+refuses private network addresses and unsafe redirects. It saves **references** (page, link, attribution, reuse status) in
+`candidates/`, never the pictures themselves. `--file` reads a saved page instead.
+
+### SailboatData.com and similar sites
+
+That a drawing or a database is online does not mean it may be copied. The [legal page of SailboatData.com](https://sailboatdata.com/legal/)
+(read 2026-12-24) forbids automated access and "downloading parts or all of the database". It is therefore listed in `sources.json` as
+`"access": "manual"`: the command never contacts it. For now a person looks up a single boat and types its main dimensions into a
+specification file, preferably from the builder's own documents.
+
+With a written licence, the export can be converted to the same specification format. Then set `"reuse": "permitted"` for the host
+and use `"obtained": "licensed"` in the files; `draft` refuses that value while no permission is recorded. An importer for their export
+format does not exist yet, because the format is not known.
+
+The Müller brochure of the Bavaria 39 Cruiser is stored as a link only. The owner's two drawings are not in the repository.
 
 `JAMES_CATALOGUE_DIR` points James to another folder with approved templates, for testing.
 
@@ -175,7 +198,7 @@ pnpm test                                   # model, rules, reader, import, serv
 pnpm build:marine && pnpm test:e2e:marine   # owner journeys on a phone and an iPad size
 ```
 
-Results and limits: [TEST-REPORT.md](TEST-REPORT.md#my-boat-experiment-2026-12-22).
+Results and limits: [TEST-REPORT.md](TEST-REPORT.md#my-boat-experiment-2026-12-22-updated-2026-12-24).
 
 ## What comes next
 

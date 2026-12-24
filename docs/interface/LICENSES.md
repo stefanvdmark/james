@@ -59,7 +59,8 @@ talks to it over loopback HTTP and contains none of its code. Build dependencies
 ## Boat drawings (My Boat)
 
 The templates in `packages/boat-catalogue/templates` are original illustrative geometry made for this repository from
-published main dimensions. No third-party drawing, picture or text is included. Files in `candidates/` are links for a
+published main dimensions. The arrangement of the Bavaria 39 Cruiser follows
+layout drawings supplied by the product owner, redrawn with our own symbols. No third-party drawing, picture or text is included. Files in `candidates/` are links for a
 maintainer and are not packaged.
 
 ## Boat software James integrates with (not bundled, not modified)

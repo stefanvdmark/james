@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyOps, fromScene, fromView, markerFor, sideOutline, templateImpact, topOutline, toScene, toView, zoneAtTop, zoneCentre, type Op } from "../src/boat/index.js";
+import { applyOps, fixtureStrokes, fromScene, fromView, markerFor, rigLines, sideOutline, stationAt, templateImpact, topOutline, toScene, toView, zoneAtTop, zoneCentre, type Op } from "../src/boat/index.js";
 import { TemplateSchema } from "../src/boat/schema.js";
 import { bavaria, build, catalogue, ctx, templates, useBavaria } from "./boat-helpers.js";
 
@@ -95,5 +95,33 @@ describe("templates", () => {
     expect(next.devices[1]!.location!.unresolved).toBeUndefined();
     const back = applyOps(next, [useBavaria], ctx());
     expect(back.devices[0]!.location!.unresolved).toBeUndefined();
+  });
+});
+
+describe("interior and rig", () => {
+  const centre = (k: string, near: "fore" | "aft" = "aft") => {
+    const all = bavaria.fixtures!.filter((f) => f.kind === k).map((f) => [0, 1].map((i) => f.shape.reduce((n, p) => n + p[i]!, 0) / f.shape.length) as [number, number]).sort((a, b) => a[0] - b[0]);
+    return near === "aft" ? all[0]! : all[all.length - 1]!;
+  };
+  it("puts the Bavaria's rooms on the sides the owner's drawings show", () => {
+    expect(centre("hob")[1]).toBeGreaterThan(0);
+    expect(centre("sink")[1]).toBeGreaterThan(0);
+    expect(centre("toilet", "aft")[1]).toBeGreaterThan(0);
+    expect(centre("toilet", "fore")[1]).toBeLessThan(0);
+    expect(centre("desk")[1]).toBeLessThan(0);
+    expect(centre("table")[1]).toBeLessThan(0);
+  });
+  it("keeps furniture inside the room it belongs to and inside the hull", () => {
+    const zone = { hob: "galley", sink: "galley", fridge: "galley", desk: "nav-table", table: "saloon", settee: "saloon", steps: "engine" } as const;
+    for (const [k, id] of Object.entries(zone)) expect(zoneAtTop(bavaria, ...centre(k))?.id, k).toBe(id);
+    for (const f of bavaria.fixtures!) for (const s of fixtureStrokes(bavaria, f)) for (const [x, y] of s.pts) expect(Math.abs(y), `${f.kind} at ${x}`).toBeLessThanOrEqual(stationAt(bavaria, x).halfBeam + 0.02);
+  });
+  it("draws a rig only when the template has one", () => {
+    const top = Math.max(...rigLines(bavaria)!.spars.flat().map((p) => p[1]));
+    expect(top).toBe(bavaria.rig!.mastTop);
+    expect(rigLines(catalogue.generic()!)).toBeNull();
+  });
+  it("rejects a door without a hinge, an end and a swing", () => {
+    expect(TemplateSchema.safeParse({ ...bavaria, fixtures: [{ kind: "door", shape: [[1, 0], [1, 1]] }] }).success).toBe(false);
   });
 });

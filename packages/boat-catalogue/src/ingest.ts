@@ -6,8 +6,8 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { createLocalCatalogue, normaliseModel, type BoatTemplate, type TemplateSummary } from "@james/marine/boat";
-import { TemplateSchema } from "@james/marine/boat-schema";
+import { createLocalCatalogue, draftTemplate, normaliseModel, type BoatTemplate, type TemplateSummary } from "@james/marine/boat";
+import { SpecsSchema, TemplateSchema } from "@james/marine/boat-schema";
 import { loadTemplates } from "./load.js";
 import { fetchBounded, FetchRefused, robotsAllows, type FetchOptions } from "./net.js";
 
@@ -16,6 +16,9 @@ export interface Source {
   attribution: string;
   /** reference-only: keep the link. Only a written permission changes that. */
   reuse: "reference-only" | "permitted";
+  /** manual: the source does not allow automated reading. The command never contacts it. */
+  access?: "automated" | "manual";
+  note?: string;
 }
 export interface Candidate {
   schema: "james.boat-candidate";
@@ -111,8 +114,9 @@ export async function ingest(req: IngestRequest, dirs: CatalogueDirs, sources: S
     pageUrl = req.url ?? `https://local.invalid/${encodeURIComponent(path.basename(req.file))}`;
     attribution = req.url ? new URL(req.url).hostname : "Local file";
   } else {
-    const allowedHosts = sources.map((s) => s.host);
     const source = sources.find((s) => s.host === hostOf(req.url!));
+    if (source?.access === "manual") throw new FetchRefused(`${source.attribution} does not allow automated reading. Look the model up yourself, fill in a specification file and run: catalogue draft <file>.`);
+    const allowedHosts = sources.filter((s) => s.access !== "manual").map((s) => s.host);
     const opts = { ...fetchOptions, allowedHosts };
     const u = new URL(req.url!);
     const robots = await fetchBounded(new URL("/robots.txt", u).toString(), { ...opts, maxBytes: 256 * 1024 }).catch((e: Error) => {
@@ -168,6 +172,18 @@ const hostOf = (u: string) => {
     return "";
   }
 };
+
+/** First drawing from main dimensions. The result is a draft: a person completes and approves it. */
+export function draftFromSpecs(file: string, dirs: CatalogueDirs, sources: Source[]): BoatTemplate {
+  const parsed = SpecsSchema.safeParse(JSON.parse(fs.readFileSync(file, "utf8")));
+  if (!parsed.success) throw new Error(`Not a valid specification: ${parsed.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join("; ")}`);
+  const s = parsed.data;
+  const source = sources.find((x) => x.host === hostOf(s.source.url));
+  if (s.source.obtained === "licensed" && source?.reuse !== "permitted") throw new Error(`No permission is recorded for ${hostOf(s.source.url)} in sources.json.`);
+  const base = createLocalCatalogue(loadTemplates(dirs.templates).templates).generic();
+  if (!base) throw new Error("The general outline is missing from the catalogue.");
+  return TemplateSchema.parse(draftTemplate(s, base));
+}
 
 /** Put a reviewed template into the shipped catalogue. Published versions never change. */
 export function importTemplate(file: string, dirs: CatalogueDirs): BoatTemplate {

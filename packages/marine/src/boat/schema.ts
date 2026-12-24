@@ -3,7 +3,8 @@ import { z } from "zod";
 import { EQUIPMENT_KINDS } from "./equipment.js";
 import { BOAT_SCHEMA, BOAT_SCHEMA_VERSION, CONNECTION_KINDS, WIZARD_STEPS, type ChangeEntry, type Installation } from "./model.js";
 import type { Op } from "./ops.js";
-import { TEMPLATE_SCHEMA, type BoatTemplate } from "./template.js";
+import { SPECS_SCHEMA, type BoatSpecs } from "./specs.js";
+import { FIXTURE_KINDS, TEMPLATE_SCHEMA, type BoatTemplate } from "./template.js";
 import type { WiringBackbone, WiringDevice, WiringRun } from "./importer.js";
 
 const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_:.-]{0,199}$/);
@@ -141,6 +142,7 @@ export const WiringBackboneSchema = z.object({
 
 const zoneId = z.string().regex(/^[a-z0-9-]{1,60}$/);
 const View = z.object({ originU: z.number(), originV: z.number(), unitsPerMetre: z.number().positive(), directionU: z.union([z.literal(1), z.literal(-1)]), directionV: z.union([z.literal(1), z.literal(-1)]), width: z.number().positive(), height: z.number().positive() });
+const Pair = z.tuple([metres, metres]);
 export const TemplateSchema: z.ZodType<BoatTemplate> = z
   .object({
     schema: z.literal(TEMPLATE_SCHEMA),
@@ -164,6 +166,9 @@ export const TemplateSchema: z.ZodType<BoatTemplate> = z
       coachroof: z.object({ x0: metres, x1: metres, halfWidth: z.number().positive(), height: z.number().positive() }).nullable(),
     }),
     zones: z.array(z.object({ id: zoneId, label: text(60), box: z.object({ x0: metres, x1: metres, y0: metres, y1: metres, z0: metres, z1: metres }), aliases: z.array(text(60)).max(30), landmark: text(120).optional() })).min(1).max(60),
+    fixtures: z.array(z.object({ kind: z.enum(FIXTURE_KINDS), shape: z.array(Pair).min(2).max(60), facing: z.enum(["fore", "aft", "port", "starboard"]).optional() })).max(300).optional(),
+    rig: z.object({ mastTop: metres, boom: z.object({ z: metres, endX: metres }), forestay: z.object({ top: Pair, foot: Pair }), backstay: Pair.nullable(), genoaClewX: metres }).nullable().optional(),
+    profile: z.object({ deckhouse: z.array(Pair).max(60), windows: z.array(z.object({ x: metres, z: metres, width: z.number().positive(), height: z.number().positive() })).max(40) }).nullable().optional(),
     views: z.object({ top: View, side: View }),
     assets: z.array(z.object({ kind: text(40), ref: text(600), bundled: z.literal(false), rights: text(200) })),
     provenance: z.object({ author: text(120), method: text(500), sources: z.array(z.object({ url: text(600), used: text(300) })) }),
@@ -172,5 +177,25 @@ export const TemplateSchema: z.ZodType<BoatTemplate> = z
   .superRefine((t, ctx) => {
     if (new Set(t.zones.map((z) => z.id)).size !== t.zones.length) ctx.addIssue({ code: "custom", message: "zone ids must be unique" });
     for (let i = 1; i < t.hull.stations.length; i++) if (t.hull.stations[i]!.x <= t.hull.stations[i - 1]!.x) ctx.addIssue({ code: "custom", message: "hull stations must run from the transom to the bow" });
+    t.fixtures?.forEach((f, i) => {
+      const ok = f.kind === "door" ? f.shape.length === 3 : f.kind === "bulkhead" || f.kind === "line" || f.shape.length >= 3;
+      if (!ok) ctx.addIssue({ code: "custom", path: ["fixtures", i], message: `a ${f.kind} cannot have ${f.shape.length} points` });
+    });
     if (t.review.status === "approved" && (!t.review.by || !t.review.at)) ctx.addIssue({ code: "custom", message: "an approved template names its reviewer and date" });
   });
+
+/** Main dimensions typed over by a person, or delivered under a licence. */
+export const SpecsSchema: z.ZodType<BoatSpecs> = z.object({
+  schema: z.literal(SPECS_SCHEMA),
+  make: text(80).nullable(),
+  model: name,
+  variant: text(120).nullable(),
+  years: z.object({ from: z.number().int(), to: z.number().int().nullable() }).nullable(),
+  units: z.enum(["m", "ft"]),
+  loa: z.number().positive().max(300),
+  lwl: z.number().positive().max(300).nullable(),
+  beam: z.number().positive().max(100),
+  draft: z.number().positive().max(50).nullable(),
+  rig: z.object({ i: z.number().positive().max(300), j: z.number().positive().max(100), p: z.number().positive().max(300), e: z.number().positive().max(100) }).nullable(),
+  source: z.object({ name: name, url: z.string().url().max(600), obtained: z.enum(["typed-by-hand", "licensed"]), at: text(40) }),
+}).strict();

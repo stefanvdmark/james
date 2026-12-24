@@ -38,6 +38,32 @@ export interface ViewCalibration {
   directionU: 1 | -1;
   directionV: 1 | -1;
 }
+export const FIXTURE_KINDS = ["floor", "bulkhead", "door", "line", "berth", "settee", "seat", "table", "desk", "counter", "sink", "hob", "fridge", "locker", "hanging", "toilet", "basin", "shower", "steps"] as const;
+export type FixtureKind = (typeof FIXTURE_KINDS)[number];
+export type Facing = "fore" | "aft" | "port" | "starboard";
+/**
+ * One piece of the interior, seen from above in vessel metres [x, y]. A bulkhead or line
+ * is an open line; a door is [hinge, closed end, open end]; everything else is a closed shape.
+ */
+export interface Fixture {
+  kind: FixtureKind;
+  shape: [number, number][];
+  /** The side you stand at, or the foot end of a berth. */
+  facing?: Facing;
+}
+/** Sloop rig, [x, z] in vessel metres. */
+export interface Rig {
+  mastTop: number;
+  boom: { z: number; endX: number };
+  forestay: { top: [number, number]; foot: [number, number] };
+  backstay: [number, number] | null;
+  genoaClewX: number;
+}
+/** Extra lines of the side view: deck house outline and windows, [x, z] metres. */
+export interface Profile {
+  deckhouse: [number, number][];
+  windows: { x: number; z: number; width: number; height: number }[];
+}
 export interface BoatTemplate {
   schema: typeof TEMPLATE_SCHEMA;
   id: string;
@@ -56,6 +82,10 @@ export interface BoatTemplate {
   dimensions: { length: number; beam: number; draft: number | null };
   hull: { stations: HullStation[]; keel: { x0: number; x1: number; depth: number } | null; mastX: number | null; coachroof: { x0: number; x1: number; halfWidth: number; height: number } | null };
   zones: TemplateZone[];
+  /** Interior, rig and profile are optional: without them the outline and the zones are shown. */
+  fixtures?: Fixture[];
+  rig?: Rig | null;
+  profile?: Profile | null;
   views: { top: ViewCalibration & { width: number; height: number }; side: ViewCalibration & { width: number; height: number } };
   assets: { kind: string; ref: string; bundled: false; rights: string }[];
   provenance: { author: string; method: string; sources: { url: string; used: string }[] };

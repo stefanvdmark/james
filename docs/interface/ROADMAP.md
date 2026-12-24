@@ -48,8 +48,9 @@ Built behind `experiments.boatModel` (off by default); see [MY-BOAT.md](MY-BOAT.
 
 1. **Validate aboard**: the iPad and phones used on board, speed of the 3D view, and a real Signal K Wiring installation.
 2. **Watch owners use it**: time to the first diagram, and which questions they skip.
-3. **Check the Bavaria 39 Cruiser drawing** against a real boat, first of all which side the rooms are on.
-4. **More drawings**, each reviewed for accuracy and rights.
+3. **Check the Bavaria 39 Cruiser drawing** against a real boat with a tape measure.
+4. **More drawings**: ask SailboatData.com for a licence (its terms forbid automated use), and builders for their layouts. The
+   specification format and the `draft` command are ready for either.
 5. **Dutch sentences** in Tell James, together with a multi-language interface.
 6. **Shared catalogue** (opt-in): owners can ask for a model, a person reviews it, boats receive versioned files that work
    offline. Needs a decision on hosting, privacy and rights first.

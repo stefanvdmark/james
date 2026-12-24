@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { importTemplate, ingest, readCandidates, type Source } from "./ingest.js";
+import { draftFromSpecs, importTemplate, ingest, readCandidates, type Source } from "./ingest.js";
 import { loadTemplates } from "./load.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -10,6 +10,8 @@ const dirs = { templates: path.join(root, "templates"), candidates: path.join(ro
 const HELP = `Maintainer command for the boat catalogue. Never runs on the boat.
 
   ingest --model "Bavaria 39 Cruiser" [--variant "3 cabins"] (--url https://… | --file page.html [--url https://…]) [--force]
+  draft <specs.json> [--out draft.json]
+                            first drawing from main dimensions (see specs/example.json)
   import <template.json>    add a reviewed, approved template
   list                      templates that ship, and candidates waiting for review
 `;
@@ -28,13 +30,26 @@ async function main(): Promise<number> {
     console.log(`Added ${t.id} version ${t.version}.`);
     return 0;
   }
+  const sources = JSON.parse(fs.readFileSync(path.join(root, "sources.json"), "utf8")) as Source[];
+  if (cmd === "draft") {
+    const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { out: { type: "string" } } });
+    if (!positionals[0]) {
+      console.error("Give a specification file. See specs/example.json.");
+      return 2;
+    }
+    const cwd = process.env.INIT_CWD ?? ".";
+    const t = draftFromSpecs(path.resolve(cwd, positionals[0]), dirs, sources);
+    const out = path.resolve(cwd, values.out ?? `${t.id}.draft.json`);
+    fs.writeFileSync(out, JSON.stringify(t, null, 1) + "\n", { flag: "wx" });
+    console.log(`Draft written to ${out}. Add the rooms and furniture, check it, set review, then run: catalogue import <file>.`);
+    return 0;
+  }
   if (cmd === "ingest") {
     const { values: v } = parseArgs({ args: rest, options: { model: { type: "string" }, variant: { type: "string" }, url: { type: "string" }, file: { type: "string" }, force: { type: "boolean" } } });
     if (!v.model) {
       console.error("--model is required.");
       return 2;
     }
-    const sources = JSON.parse(fs.readFileSync(path.join(root, "sources.json"), "utf8")) as Source[];
     const r = await ingest({ model: v.model, variant: v.variant, url: v.url, file: v.file && path.resolve(process.env.INIT_CWD ?? ".", v.file), force: v.force }, dirs, sources);
     for (const t of r.existing) console.log(`Already in the catalogue: ${t.model} (${t.id} v${t.version})`);
     if (r.stopped) console.log(r.stopped);

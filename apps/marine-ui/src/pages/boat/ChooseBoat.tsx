@@ -1,37 +1,32 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Search } from "lucide-react";
-import { sideOutline, templateImpact, toView, topOutline, type BoatTemplate, type CatalogueMatch, type Op } from "@james/marine/boat";
+import { templateImpact, toView, topOutline, type BoatTemplate, type CatalogueMatch, type Op } from "@james/marine/boat";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button, StatusAlert } from "../../components/common";
 import { boatApi } from "../../lib/boatApi";
+import { Interior, mastRoom, SideDrawing, svgPath, type At } from "./BoatDrawing";
 import type { Boat } from "./useBoat";
 
-const poly = (pts: { u: number; v: number }[]) => pts.map((p) => `${p.u.toFixed(1)},${p.v.toFixed(1)}`).join(" ");
-
-/** Small drawing of a template: from above and from the side, bow to the right. */
+/** Drawing of a template: from above and from the side, bow to the right. */
 export function PlanThumb({ t }: { t: BoatTemplate }) {
   const { top, side } = t.views;
+  const at: At = useCallback((x, y) => toView(t.views.top, x, y), [t]);
+  const up = mastRoom(t);
   return (
-    <svg viewBox={`0 0 ${top.width} ${top.height + side.height - 60}`} className="w-full" role="img" aria-label={`Outline of ${t.model} from above and from the side, bow to the right`}>
-      <polygon points={poly(topOutline(t).map(([x, y]) => toView(top, x, y)))} className="fill-muted stroke-foreground/70" strokeWidth={5} strokeLinejoin="round" />
-      {t.zones.filter((z) => z.id !== "mast" && z.id !== "stern").map((z) => {
-        const a = toView(top, z.box.x0, z.box.y1);
-        const b = toView(top, z.box.x1, z.box.y0);
-        return <rect key={z.id} x={a.u} y={a.v} width={b.u - a.u} height={b.v - a.v} rx={10} className="fill-primary/10 stroke-primary/60" strokeWidth={3} />;
-      })}
-      <g transform={`translate(0 ${top.height - 60})`}>
-        <polygon points={poly(sideOutline(t).map(([x, z]) => toView(side, x, z)))} className="fill-muted stroke-foreground/70" strokeWidth={5} strokeLinejoin="round" />
-        {t.hull.keel && (
-          <polygon
-            points={poly([toView(side, t.hull.keel.x0, -0.45), toView(side, t.hull.keel.x1, -0.45), toView(side, t.hull.keel.x1 - 0.3, t.hull.keel.depth), toView(side, t.hull.keel.x0 + 0.1, t.hull.keel.depth)])}
-            className="fill-muted stroke-foreground/70"
-            strokeWidth={5}
-          />
-        )}
-        <line x1={0} x2={side.width} y1={side.originV} y2={side.originV} className="stroke-true" strokeWidth={3} strokeDasharray="16 12" />
-      </g>
-    </svg>
+    <div className={cn("grid items-center gap-4", up > 0 && "sm:grid-cols-[2fr_1fr]")} role="img" aria-label={`Drawing of ${t.model} from above and from the side, bow to the right`}>
+      <svg viewBox={`0 0 ${top.width} ${top.height}`} className="w-full" aria-hidden>
+        <polygon points={svgPath(topOutline(t).map(([x, y]) => at(x, y)))} className="fill-background stroke-foreground/70" strokeWidth={5} strokeLinejoin="round" />
+        <Interior t={t} at={at} />
+        {!t.fixtures?.length && t.zones.filter((z) => z.id !== "mast" && z.id !== "stern").map((z) => {
+          const a = at(z.box.x0, z.box.y1);
+          const b = at(z.box.x1, z.box.y0);
+          return <rect key={z.id} x={a.u} y={a.v} width={b.u - a.u} height={b.v - a.v} rx={10} className="fill-primary/10 stroke-primary/60" strokeWidth={3} />;
+        })}
+      </svg>
+      <svg viewBox={`0 ${-up} ${side.width} ${side.height + up}`} className={cn("w-full", up > 0 && "mx-auto max-w-56")} aria-hidden><SideDrawing t={t} /></svg>
+    </div>
   );
 }
 

@@ -253,7 +253,7 @@ test("4b. switched off: no trace of it", async ({ page }) => {
   expect((await fetch(`${james.url}/api/v1/boat/owner`)).status).toBe(404);
 });
 
-test("4c. without WebGL the other views still do everything", async ({ page }) => {
+test("4c. without WebGL the other views still do everything", async ({ page }, info) => {
   await begin();
   await page.addInitScript(() => {
     const real = HTMLCanvasElement.prototype.getContext;
@@ -266,7 +266,12 @@ test("4c. without WebGL the other views still do everything", async ({ page }) =
   await view(page, "3D").click();
   await expect(page.getByText("3D does not work in this browser")).toBeVisible();
   await view(page, "Plan").click();
-  await expect(page.getByTestId("plan-top")).toBeVisible();
+  await expect(page.getByTestId("plan-top").getByTestId("interior")).toBeVisible();
+  await nav(page, "Show the whole mast").click();
+  await expect(nav(page, "Show the hull only")).toBeVisible();
+  await noOverflow(page);
+  await page.getByTestId("plan-side").scrollIntoViewIfNeeded();
+  await shot(page, "mast", info.project.name);
 });
 
 test("4d. two people change the same map", async ({ page }) => {
