@@ -1,0 +1,27 @@
+{
+  "schema": "james.boat-specs",
+  "make": "Example",
+  "model": "Example 40",
+  "variant": null,
+  "years": {
+    "from": 2010,
+    "to": null
+  },
+  "units": "m",
+  "loa": 12.2,
+  "lwl": 10.9,
+  "beam": 3.95,
+  "draft": 2.0,
+  "rig": {
+    "i": 15.2,
+    "j": 4.4,
+    "p": 13.9,
+    "e": 4.9
+  },
+  "source": {
+    "name": "Builder's leaflet",
+    "url": "https://boats.example/example-40",
+    "obtained": "typed-by-hand",
+    "at": "2026-12-24"
+  }
+}

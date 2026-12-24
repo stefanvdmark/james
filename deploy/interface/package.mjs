@@ -33,7 +33,8 @@ const cp = (from, to) => fs.cpSync(from, to, { recursive: true });
 cp(path.join(server, "dist/server.mjs"), path.join(out, "app/server.mjs"));
 if (fs.existsSync(path.join(server, "dist/server.mjs.LEGAL.txt"))) cp(path.join(server, "dist/server.mjs.LEGAL.txt"), path.join(out, "app/server.mjs.LEGAL.txt"));
 cp(path.join(server, "dist/public"), path.join(out, "app/public"));
-for (const doc of ["README.md", "ARCHITECTURE.md", "DEPLOYMENT.md", "ROADMAP.md", "LICENSES.md", "API.md", "MAPPING.md", "TEST-REPORT.md", "NAVIGATION-EXPERIMENT.md"]) {
+cp(path.join(server, "dist/catalogue"), path.join(out, "app/catalogue"));
+for (const doc of ["README.md", "ARCHITECTURE.md", "DEPLOYMENT.md", "ROADMAP.md", "LICENSES.md", "API.md", "MAPPING.md", "TEST-REPORT.md", "NAVIGATION-EXPERIMENT.md", "MY-BOAT.md"]) {
   const f = path.join(root, "docs/interface", doc);
   if (fs.existsSync(f)) cp(f, path.join(out, "app", doc));
 }
@@ -88,7 +89,10 @@ walk(uiDir, readPkg(uiDir).dependencies);
 // Server: bundled into server.mjs by esbuild.
 for (const name of ["ws", "zod"]) shipped.set(name, { name, dir: pkgDirFrom(reqServer, name) });
 if (![...shipped.values()].some((p) => p.name === "scheduler")) throw new Error("scheduler (react-dom) licence missing");
-for (const { name, dir } of shipped.values()) {
+// Published without a licence file; made in the React repository under the same MIT licence text.
+const licenceOf = { "react-compiler-runtime": "react" };
+for (const { name, dir: own } of shipped.values()) {
+  const dir = licenceOf[name] ? [...shipped.values()].find((p) => p.name === licenceOf[name]).dir : own;
   const lic = fs.readdirSync(dir).find((f) => /^licen[cs]e/i.test(f));
   if (!lic) throw new Error(`No licence file for ${name}`);
   fs.copyFileSync(path.join(dir, lic), path.join(third, `${name.replace("/", "__")}.${lic}`));

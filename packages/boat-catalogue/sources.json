@@ -1,0 +1,14 @@
+[
+  {
+    "host": "www.yachtcharter-mueller.at",
+    "attribution": "Yachtcharter Müller",
+    "reuse": "reference-only"
+  },
+  {
+    "host": "sailboatdata.com",
+    "attribution": "SailboatData.com",
+    "reuse": "reference-only",
+    "access": "manual",
+    "note": "Its legal page (read 2026-12-24) forbids automated access and downloading parts or all of the database. Only a written licence changes this entry. Contact: https://sailboatdata.com/contact/"
+  }
+]

@@ -2,12 +2,12 @@ import type { AppDefinition, AppStatus, Binding, Capabilities, Layout, MetricDef
 import type { DemoScenario } from "@james/marine";
 
 export class ApiError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(readonly status: number, message: string, readonly body: unknown = null) {
     super(message);
   }
 }
 
-async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+export async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
     method,
     credentials: "same-origin",
@@ -15,7 +15,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   const data = (await res.json().catch(() => ({}))) as { message?: string };
-  if (!res.ok) throw new ApiError(res.status, data.message ?? `HTTP ${res.status}`);
+  if (!res.ok) throw new ApiError(res.status, data.message ?? `HTTP ${res.status}`, data);
   return data as T;
 }
 
@@ -32,7 +32,7 @@ export interface Bootstrap {
   vnc: { enabled: boolean; label: string };
   demo: { enabled: boolean; scenarios: { id: DemoScenario; label: string; description: string }[] };
   /** Experimental features enabled on the server (absent on older servers). */
-  experiments?: { navigation: boolean };
+  experiments?: { navigation: boolean; boatModel?: boolean };
   serverTime: number;
 }
 

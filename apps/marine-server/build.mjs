@@ -20,6 +20,19 @@ await build({
   logLevel: "info",
 });
 
+// Boat drawings: approved templates only. Candidates and unreviewed files never ship.
+const catalogue = path.resolve("../../packages/boat-catalogue/templates");
+fs.rmSync("dist/catalogue", { recursive: true, force: true });
+fs.mkdirSync("dist/catalogue", { recursive: true });
+let shipped = 0;
+for (const f of fs.readdirSync(catalogue).filter((x) => x.endsWith(".json"))) {
+  const t = JSON.parse(fs.readFileSync(path.join(catalogue, f), "utf8"));
+  if (t.review?.status !== "approved") continue;
+  fs.writeFileSync(path.join("dist/catalogue", f), JSON.stringify(t));
+  shipped++;
+}
+console.log(`boat catalogue: ${shipped} approved template(s)`);
+
 const pub = path.resolve("dist/public");
 if (fs.existsSync(pub)) {
   let n = 0;

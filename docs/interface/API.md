@@ -9,6 +9,7 @@ Base: the James origin, e.g. `http://127.0.0.1:8090`. All responses are JSON wit
 equal to the host the browser used, or listed in `server.allowedOrigins` (403 otherwise).
 Request bodies must be `application/json` (415 otherwise), at most 64 KiB.
 
+My Boat (`/api/v1/boat`, below) stores the owner's own description on the James server.
 The API is read-only towards the boat: no route sends anything to Signal K, Home Assistant or
 the VNC server except subscriptions and the VNC byte stream the user's browser produces. The
 only exception is the experimental Navigation view (`/api/v1/opencpn/*`, below), which exists
@@ -104,6 +105,28 @@ command again; activation, deactivation, saving and drawing start are single-fli
 The data stream (`/api/v1/stream`) additionally carries `{ "type": "opencpn", "state": … }`
 when the experiment is on: once on connect and whenever the state changes (≈ 1/s while the
 position updates).
+
+## My Boat experiment — `/api/v1/boat`
+
+Only when `experiments.boatModel` is `true`; otherwise every path answers 404. Same session and origin rules as the
+rest. `:ds` is `owner` or `demo` (404 when `demo.enabled` is false). Background: [MY-BOAT.md](MY-BOAT.md).
+
+| Method | Path | Body | Response |
+| --- | --- | --- | --- |
+| GET | `/catalogue?q=&year=` | — | `{ matches }`, with the reason when a match is uncertain |
+| GET | `/catalogue/generic`, `/catalogue/:id/:version`, `/catalogue/:id/latest` | — | the drawing |
+| GET | `/:ds` | — | `{ installation, history, … }` |
+| GET | `/:ds/revision` | — | `{ revision }` |
+| POST | `/:ds/ops` | `{ baseRevision, ops, source?, client? }` | `{ installation, history }`. All operations apply or none does |
+| POST | `/:ds/undo` | `{ baseRevision, changeId, client? }` (`null`: the latest change) | as above, plus `undid`: what was undone |
+| POST | `/:ds/reset` | `{ baseRevision }` | an empty map (the example returns to its start); the owner's old map is kept as a backup |
+| POST | `/:ds/tell` | `{ text, choices? }` | `proposal` (with `ops` to send), `clarify` or `note`. Changes nothing |
+| POST | `/owner/import/preview` | `{}` | `{ available: true, snapshot, preview }` or `{ available: false, problem, message }` |
+| POST | `/owner/import/apply` | `{ baseRevision, snapshot, decisions }` | as `ops`; 410 when the preview has expired |
+
+Errors: 409 `conflict` (with the latest `installation`) or `undo_conflict`, 422 `not_possible`, 503 `store_unavailable`
+(the file is unreadable and left alone), 400 for a malformed request. `ops` are listed as `Op` in
+`packages/marine/src/boat/ops.ts`.
 
 ## Static files
 

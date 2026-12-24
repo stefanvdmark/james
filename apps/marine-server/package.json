@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
+    "@james/boat-catalogue": "workspace:*",
     "@james/marine": "workspace:*",
     "@types/ws": "8.18.2",
     "esbuild": "0.28.2",

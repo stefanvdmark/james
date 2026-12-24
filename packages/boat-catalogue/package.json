@@ -1,0 +1,20 @@
+{
+  "name": "@james/boat-catalogue",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Versioned boat model templates for My Boat, and the maintainer's ingestion and review command. The command never runs on the boat.",
+  "exports": {
+    "./load": "./src/load.ts"
+  },
+  "scripts": {
+    "catalogue": "tsx src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@james/marine": "workspace:*"
+  },
+  "devDependencies": {
+    "tsx": "4.23.15"
+  }
+}

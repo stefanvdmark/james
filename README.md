@@ -30,7 +30,8 @@ Interface**: a lightweight, read-only interface for the boat's Raspberry Pi that
 OpenCPN (via the existing VNC desktop), native Signal K instruments, Hoeken's Anchor Alarm
 status, Home Assistant sensors and the boat's applications. It is a separate service from the
 v0.2 product below. Start at [docs/interface/README.md](docs/interface/README.md); install on
-the Pi with [docs/interface/DEPLOYMENT.md](docs/interface/DEPLOYMENT.md).
+the Pi with [docs/interface/DEPLOYMENT.md](docs/interface/DEPLOYMENT.md). An experimental map of the equipment on board,
+[My Boat](docs/interface/MY-BOAT.md), is included and off by default.
 
 ```bash
 pnpm build:marine      # build UI + server bundle

@@ -1,0 +1,758 @@
+{
+ "schema": "james.boat-template",
+ "id": "bavaria-39-cruiser-3c2h",
+ "version": 1,
+ "make": "Bavaria",
+ "family": "Cruiser",
+ "model": "Bavaria 39 Cruiser",
+ "generation": "2005 model",
+ "variant": "3 cabins, 2 heads",
+ "aliases": [
+  "Bavaria Cruiser 39",
+  "Bavaria 39",
+  "Bav 39 Cruiser",
+  "Bavaria 39C"
+ ],
+ "years": {
+  "from": 2005,
+  "to": 2007
+ },
+ "generic": false,
+ "accuracy": "approximate",
+ "accuracyNote": "Redrawn by James from the published dimensions and the owner's layout drawings. Sizes are estimates and nothing was measured on board.",
+ "dimensions": {
+  "length": 11.95,
+  "beam": 3.97,
+  "draft": 1.85
+ },
+ "hull": {
+  "stations": [
+   {
+    "x": 0,
+    "halfBeam": 0.75,
+    "bottom": 0.24,
+    "sheer": 0.3
+   },
+   {
+    "x": 0.12,
+    "halfBeam": 1.15,
+    "bottom": 0.2,
+    "sheer": 0.5
+   },
+   {
+    "x": 0.3,
+    "halfBeam": 1.38,
+    "bottom": 0.14,
+    "sheer": 0.83
+   },
+   {
+    "x": 0.52,
+    "halfBeam": 1.53,
+    "bottom": 0.06,
+    "sheer": 1.15
+   },
+   {
+    "x": 1.07,
+    "halfBeam": 1.66,
+    "bottom": -0.07,
+    "sheer": 1.15
+   },
+   {
+    "x": 2.06,
+    "halfBeam": 1.85,
+    "bottom": -0.22,
+    "sheer": 1.15
+   },
+   {
+    "x": 3.5,
+    "halfBeam": 1.97,
+    "bottom": -0.38,
+    "sheer": 1.16
+   },
+   {
+    "x": 5,
+    "halfBeam": 1.98,
+    "bottom": -0.5,
+    "sheer": 1.18
+   },
+   {
+    "x": 6.3,
+    "halfBeam": 1.87,
+    "bottom": -0.55,
+    "sheer": 1.21
+   },
+   {
+    "x": 7.54,
+    "halfBeam": 1.66,
+    "bottom": -0.52,
+    "sheer": 1.24
+   },
+   {
+    "x": 8.4,
+    "halfBeam": 1.43,
+    "bottom": -0.46,
+    "sheer": 1.27
+   },
+   {
+    "x": 9.4,
+    "halfBeam": 1.13,
+    "bottom": -0.36,
+    "sheer": 1.3
+   },
+   {
+    "x": 10.5,
+    "halfBeam": 0.68,
+    "bottom": -0.18,
+    "sheer": 1.33
+   },
+   {
+    "x": 11.1,
+    "halfBeam": 0.41,
+    "bottom": -0.05,
+    "sheer": 1.35
+   },
+   {
+    "x": 11.32,
+    "halfBeam": 0.31,
+    "bottom": 0,
+    "sheer": 1.36
+   },
+   {
+    "x": 11.6,
+    "halfBeam": 0.18,
+    "bottom": 0.6,
+    "sheer": 1.37
+   },
+   {
+    "x": 11.95,
+    "halfBeam": 0.03,
+    "bottom": 1.33,
+    "sheer": 1.38
+   }
+  ],
+  "keel": {
+   "x0": 5.2,
+   "x1": 7.0,
+   "depth": -1.85
+  },
+  "mastX": 7.12,
+  "coachroof": {
+   "x0": 2.3,
+   "x1": 9.9,
+   "halfWidth": 1.05,
+   "height": 0.45
+  }
+ },
+ "zones": [
+  {
+   "id": "stern",
+   "label": "Stern and arch",
+   "box": {
+    "x0": -0.05,
+    "x1": 0.52,
+    "y0": -1.4,
+    "y1": 1.4,
+    "z0": 1.15,
+    "z1": 2.6
+   },
+   "aliases": [
+    "stern",
+    "arch",
+    "stern rail",
+    "pushpit",
+    "radar arch",
+    "transom",
+    "davits"
+   ]
+  },
+  {
+   "id": "cockpit",
+   "label": "Cockpit",
+   "box": {
+    "x0": 0.55,
+    "x1": 2.95,
+    "y0": -0.5,
+    "y1": 0.5,
+    "z0": 0.7,
+    "z1": 1.6
+   },
+   "aliases": [
+    "cockpit",
+    "helm",
+    "wheel",
+    "steering",
+    "cockpit table",
+    "binnacle"
+   ],
+   "landmark": "Where you steer"
+  },
+  {
+   "id": "aft-cabin-port",
+   "label": "Aft cabin, port",
+   "box": {
+    "x0": 1.07,
+    "x1": 3.92,
+    "y0": 0,
+    "y1": 1.95,
+    "z0": -0.2,
+    "z1": 0.7
+   },
+   "aliases": [
+    "port aft cabin",
+    "aft cabin port",
+    "port cabin",
+    "left aft cabin"
+   ]
+  },
+  {
+   "id": "aft-cabin-starboard",
+   "label": "Aft cabin, starboard",
+   "box": {
+    "x0": 1.07,
+    "x1": 3.92,
+    "y0": -1.95,
+    "y1": 0,
+    "z0": -0.2,
+    "z1": 0.7
+   },
+   "aliases": [
+    "starboard aft cabin",
+    "aft cabin starboard",
+    "starboard cabin",
+    "right aft cabin"
+   ]
+  },
+  {
+   "id": "engine",
+   "label": "Engine area",
+   "box": {
+    "x0": 3.05,
+    "x1": 4.41,
+    "y0": -0.36,
+    "y1": 0.36,
+    "z0": -0.45,
+    "z1": 0.6
+   },
+   "aliases": [
+    "engine",
+    "engine room",
+    "engine compartment",
+    "engine bay",
+    "companionway steps"
+   ],
+   "landmark": "Behind the steps"
+  },
+  {
+   "id": "head-aft",
+   "label": "Aft head",
+   "box": {
+    "x0": 3.92,
+    "x1": 5.53,
+    "y0": 0.66,
+    "y1": 1.98,
+    "z0": -0.35,
+    "z1": 1.4
+   },
+   "aliases": [
+    "aft head",
+    "aft heads",
+    "aft toilet",
+    "aft bathroom",
+    "main head"
+   ]
+  },
+  {
+   "id": "nav-table",
+   "label": "Navigation table",
+   "box": {
+    "x0": 3.92,
+    "x1": 5.08,
+    "y0": -1.98,
+    "y1": -0.68,
+    "z0": -0.35,
+    "z1": 1.4
+   },
+   "aliases": [
+    "navigation table",
+    "nav table",
+    "chart table",
+    "nav station",
+    "navigation station",
+    "chart desk"
+   ],
+   "landmark": "The chart table"
+  },
+  {
+   "id": "galley",
+   "label": "Galley",
+   "box": {
+    "x0": 5.53,
+    "x1": 7.54,
+    "y0": 0.63,
+    "y1": 1.98,
+    "z0": -0.35,
+    "z1": 1.5
+   },
+   "aliases": [
+    "galley",
+    "kitchen",
+    "stove",
+    "sink"
+   ],
+   "landmark": "The kitchen"
+  },
+  {
+   "id": "saloon",
+   "label": "Saloon",
+   "box": {
+    "x0": 5.08,
+    "x1": 7.54,
+    "y0": -1.98,
+    "y1": 0.62,
+    "z0": -0.4,
+    "z1": 1.6
+   },
+   "aliases": [
+    "saloon",
+    "salon",
+    "settee",
+    "sofa",
+    "saloon table",
+    "dinette",
+    "living area"
+   ]
+  },
+  {
+   "id": "mast",
+   "label": "Mast",
+   "box": {
+    "x0": 6.98,
+    "x1": 7.26,
+    "y0": -0.14,
+    "y1": 0.14,
+    "z0": 1.65,
+    "z1": 3.1
+   },
+   "aliases": [
+    "mast",
+    "mast base",
+    "spreaders",
+    "masthead"
+   ]
+  },
+  {
+   "id": "head-forward",
+   "label": "Forward head",
+   "box": {
+    "x0": 7.54,
+    "x1": 8.8,
+    "y0": -1.35,
+    "y1": -0.01,
+    "z0": -0.3,
+    "z1": 1.4
+   },
+   "aliases": [
+    "forward head",
+    "front head",
+    "forward toilet",
+    "forward bathroom",
+    "fore head"
+   ]
+  },
+  {
+   "id": "forward-cabin",
+   "label": "Forward cabin",
+   "box": {
+    "x0": 7.54,
+    "x1": 10.6,
+    "y0": -1.6,
+    "y1": 1.6,
+    "z0": -0.25,
+    "z1": 1.4
+   },
+   "aliases": [
+    "forward cabin",
+    "front cabin",
+    "fore cabin",
+    "v berth",
+    "vberth",
+    "owners cabin",
+    "owner s cabin",
+    "bow cabin"
+   ]
+  },
+  {
+   "id": "anchor-locker",
+   "label": "Anchor locker",
+   "box": {
+    "x0": 10.6,
+    "x1": 11.9,
+    "y0": -0.6,
+    "y1": 0.6,
+    "z0": 0.5,
+    "z1": 1.45
+   },
+   "aliases": [
+    "anchor locker",
+    "chain locker",
+    "bow locker",
+    "windlass"
+   ],
+   "landmark": "At the bow"
+  }
+ ],
+ "views": {
+  "top": {
+   "originU": 50,
+   "originV": 230,
+   "unitsPerMetre": 100,
+   "directionU": 1,
+   "directionV": -1,
+   "width": 1295,
+   "height": 460
+  },
+  "side": {
+   "originU": 50,
+   "originV": 330,
+   "unitsPerMetre": 100,
+   "directionU": 1,
+   "directionV": -1,
+   "width": 1295,
+   "height": 550
+  }
+ },
+ "assets": [
+  {
+   "kind": "brochure",
+   "ref": "https://www.yachtcharter-mueller.at/wp-content/uploads/2016/08/Bav-39C.pdf#page=2",
+   "bundled": false,
+   "rights": "unknown; reference only, nothing copied or traced"
+  }
+ ],
+ "provenance": {
+  "author": "James (Rumbline)",
+  "method": "Original vector geometry. The arrangement of the rooms and furniture, and the proportions of the rig, follow two layout drawings supplied by the product owner. The drawings themselves are not included.",
+  "sources": [
+   {
+    "url": "https://www.cruisingworld.com/sailboats/bavaria-39-no-compromise-cruiser/",
+    "used": "length, beam, draft; three cabins, forward and aft heads, galley along the side of the saloon"
+   },
+   {
+    "url": "https://www.devalk.nl/en/brochure_full/351628/BAVARIA-39-CRUISER.html",
+    "used": "length, waterline length, beam, draft (2007 boat)"
+   },
+   {
+    "url": "owner-supplied: two layout drawings, 2026-12-24",
+    "used": "which side the rooms are on, position of furniture, hull and rig proportions"
+   }
+  ]
+ },
+ "review": {
+  "status": "approved",
+  "by": "James project (illustrative geometry)",
+  "at": "2026-12-24",
+  "note": "Approved as an approximated drawing. Port and starboard follow the owner's drawings of this model. Not measured aboard."
+ },
+ "fixtures": [
+  {
+   "kind": "floor",
+   "shape": [[7.54, 0.62], [7.15, 0.62], [7.15, 0.95], [5.53, 0.95], [5.53, 0.66], [4.43, 0.66], [3.92, 0.98], [3.92, 1.02], [3.05, 1.02], [3.05, -1.02], [3.92, -1.02], [4.36, -0.98], [4.36, -0.68], [5.08, -0.68], [5.08, -0.21], [5.6, -0.21], [6.95, -0.05], [7.54, -0.05]]
+  },
+  {
+   "kind": "floor",
+   "shape": [[7.54, 0.91], [8.5, 0.91], [9.2, 0.8], [8.95, 0.4], [8.9, 0], [8.95, -0.45], [9.25, -0.85], [8.8, -1.05], [8.47, -0.01], [7.54, -0.01]]
+  },
+  {
+   "kind": "berth",
+   "shape": [[1.07, 0], [3.05, 0], [3.05, 1.44], [1.07, 1.44]],
+   "facing": "aft"
+  },
+  {
+   "kind": "locker",
+   "shape": [[1.07, 1.44], [3.0, 1.44], [3.0, 2.1], [1.07, 2.1]]
+  },
+  {
+   "kind": "locker",
+   "shape": [[3.0, 1.39], [3.49, 1.39], [3.49, 2.1], [3.0, 2.1]]
+  },
+  {
+   "kind": "hanging",
+   "shape": [[3.49, 1.39], [3.9, 1.39], [3.9, 1.9], [3.49, 1.9]],
+   "facing": "starboard"
+  },
+  {
+   "kind": "seat",
+   "shape": [[3.12, 1.02], [3.9, 1.02], [3.9, 1.37], [3.12, 1.37]],
+   "facing": "starboard"
+  },
+  {
+   "kind": "door",
+   "shape": [[3.92, 0.38], [3.92, 0.92], [3.38, 0.38]]
+  },
+  {
+   "kind": "berth",
+   "shape": [[1.07, 0], [3.05, 0], [3.05, -1.44], [1.07, -1.44]],
+   "facing": "aft"
+  },
+  {
+   "kind": "locker",
+   "shape": [[1.07, -1.44], [3.0, -1.44], [3.0, -2.1], [1.07, -2.1]]
+  },
+  {
+   "kind": "locker",
+   "shape": [[3.0, -1.39], [3.49, -1.39], [3.49, -2.1], [3.0, -2.1]]
+  },
+  {
+   "kind": "hanging",
+   "shape": [[3.49, -1.39], [3.9, -1.39], [3.9, -1.9], [3.49, -1.9]],
+   "facing": "port"
+  },
+  {
+   "kind": "seat",
+   "shape": [[3.12, -1.02], [3.9, -1.02], [3.9, -1.37], [3.12, -1.37]],
+   "facing": "port"
+  },
+  {
+   "kind": "door",
+   "shape": [[3.92, -0.38], [3.92, -0.92], [3.38, -0.38]]
+  },
+  {
+   "kind": "steps",
+   "shape": [[3.09, -0.37], [3.95, -0.37], [4.41, -0.24], [4.41, 0.24], [3.95, 0.37], [3.09, 0.37]],
+   "facing": "fore"
+  },
+  {
+   "kind": "counter",
+   "shape": [[3.92, 0.98], [4.15, 0.83], [4.3, 1.2], [4.28, 1.6], [4.28, 2.1], [3.92, 2.1]]
+  },
+  {
+   "kind": "basin",
+   "shape": [[3.98, 0.97], [4.24, 0.97], [4.24, 1.38], [3.98, 1.38]],
+   "facing": "fore"
+  },
+  {
+   "kind": "toilet",
+   "shape": [[4.42, 1.17], [4.86, 1.17], [4.86, 1.62], [4.42, 1.62]],
+   "facing": "starboard"
+  },
+  {
+   "kind": "locker",
+   "shape": [[4.95, 1.22], [5.5, 1.22], [5.5, 2.1], [4.95, 2.1]]
+  },
+  {
+   "kind": "shower",
+   "shape": [[4.97, 0.71], [5.47, 0.71], [5.47, 1.21], [4.97, 1.21]],
+   "facing": "aft"
+  },
+  {
+   "kind": "door",
+   "shape": [[4.43, 0.66], [4.98, 0.66], [4.6, 1.18]]
+  },
+  {
+   "kind": "fridge",
+   "shape": [[5.53, 0.95], [6.12, 0.95], [6.12, 2.1], [5.53, 2.1]],
+   "facing": "starboard"
+  },
+  {
+   "kind": "hob",
+   "shape": [[6.12, 0.95], [6.67, 0.95], [6.67, 1.55], [6.12, 1.55]],
+   "facing": "starboard"
+  },
+  {
+   "kind": "locker",
+   "shape": [[6.12, 1.55], [7.15, 1.55], [7.15, 2.1], [6.12, 2.1]]
+  },
+  {
+   "kind": "counter",
+   "shape": [[6.67, 0.95], [7.15, 0.95], [7.15, 1.55], [6.67, 1.55]]
+  },
+  {
+   "kind": "sink",
+   "shape": [[7.15, 0.63], [7.54, 0.63], [7.54, 1.3], [7.15, 1.3]],
+   "facing": "aft"
+  },
+  {
+   "kind": "locker",
+   "shape": [[7.15, 1.3], [7.54, 1.3], [7.54, 2.1], [7.15, 2.1]]
+  },
+  {
+   "kind": "locker",
+   "shape": [[5.08, -2.1], [7.54, -2.1], [7.54, -1.42], [5.08, -1.42]]
+  },
+  {
+   "kind": "settee",
+   "shape": [[7.54, -0.05], [7.54, -1.3], [7.4, -1.45], [5.2, -1.5], [5.08, -1.38], [5.08, -0.21], [5.62, -0.21], [5.62, -0.88], [5.72, -0.98], [6.85, -0.98], [6.95, -0.88], [6.95, -0.05]]
+  },
+  {
+   "kind": "line",
+   "shape": [[7.46, -0.07], [7.46, -1.2], [7.3, -1.36], [5.3, -1.4], [5.17, -1.28], [5.17, -0.23]]
+  },
+  {
+   "kind": "table",
+   "shape": [[5.77, -0.86], [6.84, -0.86], [6.84, -0.23], [5.77, -0.23]],
+   "facing": "port"
+  },
+  {
+   "kind": "seat",
+   "shape": [[5.84, -0.18], [6.81, -0.18], [6.81, 0.25], [5.84, 0.25]],
+   "facing": "port"
+  },
+  {
+   "kind": "desk",
+   "shape": [[5.08, -0.68], [5.08, -1.5], [4.4, -1.5], [4.36, -0.85], [4.52, -0.68]]
+  },
+  {
+   "kind": "seat",
+   "shape": [[3.94, -1.5], [4.34, -1.5], [4.34, -0.98], [3.94, -0.98]],
+   "facing": "fore"
+  },
+  {
+   "kind": "locker",
+   "shape": [[3.92, -2.1], [5.08, -2.1], [5.08, -1.55], [3.92, -1.55]]
+  },
+  {
+   "kind": "counter",
+   "shape": [[8.79, -1.02], [8.79, -1.45], [8.05, -1.45], [8.1, -1.1], [8.25, -0.82], [8.66, -0.65]]
+  },
+  {
+   "kind": "basin",
+   "shape": [[8.28, -1.12], [8.62, -1.12], [8.62, -0.72], [8.28, -0.72]],
+   "facing": "aft"
+  },
+  {
+   "kind": "toilet",
+   "shape": [[7.64, -1.3], [8.1, -1.3], [8.1, -0.85], [7.64, -0.85]],
+   "facing": "port"
+  },
+  {
+   "kind": "locker",
+   "shape": [[7.54, -1.8], [8.8, -1.8], [8.8, -1.4], [7.54, -1.4]]
+  },
+  {
+   "kind": "shower",
+   "shape": [[7.7, -0.6], [8.22, -0.6], [8.22, -0.08], [7.7, -0.08]],
+   "facing": "aft"
+  },
+  {
+   "kind": "hanging",
+   "shape": [[7.57, 0.91], [8.01, 0.91], [8.01, 1.45], [7.57, 1.45]],
+   "facing": "starboard"
+  },
+  {
+   "kind": "locker",
+   "shape": [[8.01, 0.91], [8.52, 0.91], [8.52, 1.8], [8.01, 1.8]]
+  },
+  {
+   "kind": "seat",
+   "shape": [[8.55, 0.72], [8.62, 1.12], [9.08, 0.97], [9.2, 0.76], [9.0, 0.55]],
+   "facing": "aft"
+  },
+  {
+   "kind": "berth",
+   "shape": [[10.58, 0.45], [10.58, -0.45], [9.34, -0.83], [9.05, -0.6], [8.93, -0.25], [8.91, 0], [8.93, 0.25], [9.05, 0.6], [9.34, 0.83]],
+   "facing": "fore"
+  },
+  {
+   "kind": "door",
+   "shape": [[7.54, 0.6], [7.54, 0.06], [8.08, 0.6]]
+  },
+  {
+   "kind": "bulkhead",
+   "shape": [[1.07, -1.61], [1.07, 1.61]]
+  },
+  {
+   "kind": "bulkhead",
+   "shape": [[3.92, -1.94], [3.92, -0.92]]
+  },
+  {
+   "kind": "bulkhead",
+   "shape": [[3.92, 0.92], [3.92, 1.94]]
+  },
+  {
+   "kind": "bulkhead",
+   "shape": [[3.92, 0.98], [4.43, 0.66]]
+  },
+  {
+   "kind": "bulkhead",
+   "shape": [[4.98, 0.66], [5.53, 0.66], [5.53, 1.9]]
+  },
+  {
+   "kind": "bulkhead",
+   "shape": [[7.54, -1.6], [7.54, 0.02]]
+  },
+  {
+   "kind": "bulkhead",
+   "shape": [[7.54, 0.6], [7.54, 1.6]]
+  },
+  {
+   "kind": "bulkhead",
+   "shape": [[7.54, -0.01], [8.47, -0.01], [8.8, -1.25]]
+  },
+  {
+   "kind": "bulkhead",
+   "shape": [[10.6, -0.6], [10.6, 0.6]]
+  }
+ ],
+ "rig": {
+  "mastTop": 16.5,
+  "boom": {
+   "z": 2.9,
+   "endX": 2.05
+  },
+  "forestay": {
+   "top": [7.1, 14.9],
+   "foot": [11.6, 1.5]
+  },
+  "backstay": [0.45, 1.3],
+  "genoaClewX": 5.2
+ },
+ "profile": {
+  "deckhouse": [
+   [2.3, 1.18],
+   [2.45, 1.5],
+   [2.9, 1.74],
+   [4.27, 1.88],
+   [5.8, 1.83],
+   [7.05, 1.63],
+   [9.9, 1.36]
+  ],
+  "windows": [
+   {
+    "x": 3.07,
+    "z": 1.34,
+    "width": 0.7,
+    "height": 0.2
+   },
+   {
+    "x": 4.41,
+    "z": 1.36,
+    "width": 0.7,
+    "height": 0.2
+   },
+   {
+    "x": 5.82,
+    "z": 1.42,
+    "width": 0.7,
+    "height": 0.2
+   },
+   {
+    "x": 2.43,
+    "z": 0.76,
+    "width": 0.5,
+    "height": 0.14
+   },
+   {
+    "x": 6.28,
+    "z": 0.82,
+    "width": 0.5,
+    "height": 0.14
+   },
+   {
+    "x": 9.2,
+    "z": 0.9,
+    "width": 0.5,
+    "height": 0.14
+   }
+  ]
+ }
+}

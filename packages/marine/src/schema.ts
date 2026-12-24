@@ -254,8 +254,10 @@ export const ConfigSchema = z.object({
     .object({
       /** Experimental touch Navigation view (OpenCPN routes, route creation, weather routing). */
       navigation: z.boolean().default(false),
+      /** Experimental "My Boat" map of equipment, connections and places. */
+      boatModel: z.boolean().default(false),
     })
-    .default({ navigation: false }),
+    .default({ navigation: false, boatModel: false }),
   /** OpenCPN integration for the experimental Navigation view. */
   opencpn: z
     .object({

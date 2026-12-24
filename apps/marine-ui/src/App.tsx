@@ -18,6 +18,8 @@ import { SettingsPage } from "./pages/Settings";
 import { LoginPage } from "./pages/Login";
 // Experimental: loaded only when someone opens the Navigation view.
 const NavigationPage = lazy(() => import("./pages/Navigation").then((m) => ({ default: m.NavigationPage })));
+// Experimental: My Boat (equipment map). The diagram and 3D libraries load later still, with their views.
+const BoatPage = lazy(() => import("./pages/boat/BoatPage").then((m) => ({ default: m.BoatPage })));
 
 type Phase = { kind: "loading" } | { kind: "login" } | { kind: "error"; message: string } | { kind: "ready"; boot: Bootstrap };
 
@@ -109,7 +111,13 @@ function Shell({ demoAllowed }: { demoAllowed: boolean }) {
     );
     fill = true;
   } else if (path.startsWith("/anchor")) page = <AnchorPage />;
-  else if (path.startsWith("/systems")) page = <SystemsPage />;
+  else if (path === "/systems/boat") {
+    page = (
+      <Suspense fallback={<div className="flex h-full items-center justify-center text-muted-foreground"><Loader2 className="animate-spin" /></div>}>
+        <BoatPage />
+      </Suspense>
+    );
+  } else if (path.startsWith("/systems")) page = <SystemsPage />;
   else if (path === "/apps/desktop") {
     page = <RemoteDesktopPage />;
     fill = true;

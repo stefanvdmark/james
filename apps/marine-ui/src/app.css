@@ -237,3 +237,24 @@
 .safe-t {
   padding-top: env(safe-area-inset-top);
 }
+
+/* Detailed My Boat diagram: zoom buttons in the James theme, large enough to tap. */
+.boat-flow-controls {
+  box-shadow: none;
+}
+.boat-flow-controls .react-flow__controls-button {
+  width: 44px;
+  height: 44px;
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+}
+.boat-flow-controls .react-flow__controls-button svg {
+  max-width: 16px;
+  max-height: 16px;
+  fill: currentColor;
+}
+.react-flow__attribution {
+  background: transparent;
+  color: var(--muted-foreground);
+}

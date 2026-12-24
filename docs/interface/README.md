@@ -25,6 +25,7 @@ Raspberry Pi next to them, works without internet and changes nothing in the exi
 | [LICENSES.md](LICENSES.md) | Dependency and licence inventory |
 | [TEST-REPORT.md](TEST-REPORT.md) | What was tested against which real services, resource measurements, known limitations |
 | [NAVIGATION-EXPERIMENT.md](NAVIGATION-EXPERIMENT.md) | Experimental Navigation view (off by default): OpenCPN touch layer, bridge plugin, capability matrix, safety model, install and rollback |
+| [MY-BOAT.md](MY-BOAT.md) | Experimental My Boat (off by default): map of the equipment on board, import from Signal K Wiring, boat drawings, local start, recovery |
 
 ## What it does
 
@@ -44,6 +45,8 @@ Raspberry Pi next to them, works without internet and changes nothing in the exi
   Signal K admin, Zigbee2MQTT and OpenPlotter behind "Show advanced tools".
 - **Vessel mode** — Harbour / Away / At anchor / Underway, stored on the server with a
   timestamp and history. It is a label only: it switches nothing on board.
+- **My Boat** (experiment, `experiments.boatModel`, off by default) — which equipment is on board, where it is
+  and what depends on what, as a diagram, a plan and in 3D. A description only; it controls nothing.
 - **Settings** — night / day / red-night theme, chart dimming, VNC quality, demo mode and
   scenario, instrument and card layout, data mapping overview, Home Assistant sensor discovery.
 - **Demo mode** — realistic simulated sailing or anchored data, clearly marked DEMO in violet,
@@ -56,7 +59,8 @@ its values stale even if the last ones were recent.
 ## Repository layout
 
 ```
-packages/marine      shared model: units, metric catalogue, freshness, widgets/layouts, demo simulator
+packages/marine      shared model: units, metric catalogue, freshness, widgets/layouts, demo simulator, My Boat rules
+packages/boat-catalogue  boat drawings for My Boat and the maintainer command to add them
 apps/marine-server   Node backend (plain node:http + ws): adapters, stream hub, VNC proxy, API, CLI
 apps/marine-ui       React 19 + Vite + Tailwind 4 + shadcn/ui + lucide; noVNC lazy-loaded
 deploy/interface     example config, systemd unit, install/uninstall, release packaging, default layouts
@@ -75,6 +79,7 @@ Pi's own Node.js ≥ 18.17; tested with 22 and 24).
 corepack enable && pnpm install
 pnpm typecheck && pnpm lint && pnpm test   # all workspaces, incl. 84 interface tests
 pnpm build:marine                          # UI → apps/marine-server/dist/public, server → dist/server.mjs
+pnpm test:e2e:marine                       # My Boat owner journeys in a browser (after build:marine)
 pnpm package:marine                        # release tarball in dist/interface/
 ```
 

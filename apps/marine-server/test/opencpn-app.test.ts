@@ -32,7 +32,7 @@ describe("Navigation experiment wiring", () => {
   it("is off by default: no routes, no controller, flag false in bootstrap", async () => {
     const { base, cookie } = await start({});
     const boot = (await (await fetch(`${base}/api/v1/bootstrap`, { headers: { cookie } })).json()) as any;
-    expect(boot.experiments).toEqual({ navigation: false });
+    expect(boot.experiments).toEqual({ navigation: false, boatModel: false });
     expect((await fetch(`${base}/api/v1/opencpn/state`, { headers: { cookie } })).status).toBe(404);
     expect(james!.navigation).toBeNull();
   });

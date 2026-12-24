@@ -6,6 +6,7 @@ import { usePrefs } from "../lib/prefs";
 import { BatteryCard, ClimateTile, MetricRow } from "../components/widgets/Cards";
 import { PageHeader } from "../components/Shell";
 import { Card, DemoBadge, Dot, EmptyState, KeyValue, Pill } from "../components/common";
+import { MyBoatCard } from "../components/MyBoatCard";
 import { SystemCard } from "./Overview";
 
 export function SystemsPage() {
@@ -26,6 +27,7 @@ export function SystemsPage() {
         actions={prefs.demo ? <DemoBadge className="demo-stripes" /> : undefined}
       />
       <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 360px), 1fr))" }}>
+        {boot.experiments?.boatModel && <MyBoatCard />}
         <Card title="Energy" icon={<BatteryMedium size={16} />}>
           <BatteryCard />
           <div className="mt-3">

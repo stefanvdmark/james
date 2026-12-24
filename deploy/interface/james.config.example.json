@@ -8,6 +8,7 @@
     "trustProxy": false
   },
   "auth": { "mode": "password", "sessionHours": 720 },
+  "experiments": { "navigation": false, "boatModel": false },
   "signalk": { "enabled": true, "url": "http://127.0.0.1:3000" },
   "homeassistant": { "enabled": true, "url": "http://127.0.0.1:8123" },
   "vnc": {
