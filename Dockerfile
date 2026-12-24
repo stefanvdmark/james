@@ -46,6 +46,7 @@ COPY apps/core/package.json apps/core/
 COPY apps/dashboard/package.json apps/dashboard/
 COPY apps/site/package.json apps/site/
 COPY packages/shared/package.json packages/shared/
+COPY packages/ui/package.json packages/ui/
 RUN --mount=type=secret,id=extra_ca,required=false \
     if [ -f /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi; \
     pnpm --filter @james/core deploy --prod --legacy /out \
