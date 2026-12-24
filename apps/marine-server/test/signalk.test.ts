@@ -107,7 +107,7 @@ describe("Signal K adapter", () => {
     sk = await new MockSignalK().start();
     const { hub, adapter: a } = make(sk.url);
     a.start();
-    await waitFor(() => a.status.state === "connected" && sk.sockets.size === 1);
+    await waitFor(() => a.status.state === "connected" && sk.sockets.size === 1 && sk.received.length === 1);
     const states: string[] = [];
     hub.subscribe((m) => {
       if (m.type === "delta") for (const s of m.sources ?? []) states.push(s.state);
@@ -115,6 +115,8 @@ describe("Signal K adapter", () => {
     sk.dropClients();
     await waitFor(() => states.includes("disconnected"));
     await waitFor(() => a.status.state === "connected" && sk.sockets.size === 1);
+    // "connected" is set when the client sends; the server gets the message a moment later.
+    await waitFor(() => sk.received.length >= 2);
     expect(sk.received.length).toBe(2); // re-subscribed after reconnect
   });
 
