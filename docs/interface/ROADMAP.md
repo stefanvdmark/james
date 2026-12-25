@@ -101,6 +101,38 @@ old standalone noVNC tab was open; closing that tab restored access. Root cause 
 Add concurrent-client and stale-session regression tests, clear connection errors, and explicit
 view-only vs interactive behavior; shared X11 input is not independent across clients.
 
+
+### Reference Pi — 2026-12-25: OpenCPN autostart (validated)
+
+The unattended remote reboot test recovered James, Tailscale, Signal K, Home Assistant,
+Zigbee2MQTT, Mosquitto and the desktop without manual intervention; no failed systemd units
+were reported. OpenCPN alone did not start because its desktop autostart entry was missing.
+The reference installation uses the per-user Flatpak `org.opencpn.OpenCPN`
+(version `5.14.2-1+bd6986a` at the time of this test), not the legacy native launcher.
+
+Include the following XDG autostart file in the factory image/provisioning scripts, owned by
+the configured graphical desktop user (not root), at
+`~/.config/autostart/opencpn.desktop`:
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=OpenCPN
+Exec=/usr/bin/flatpak run org.opencpn.OpenCPN
+Terminal=false
+StartupNotify=false
+X-GNOME-Autostart-enabled=true
+```
+
+Ensure the same user has the Flatpak installed and that the configured headless graphical
+session starts automatically via LightDM. Provision idempotently and avoid duplicate launchers.
+After adding the entry, the owner confirmed a successful second remote reboot.
+
+Factory acceptance: reboot without opening OpenCPN manually; verify `pgrep -af opencpn`,
+the live chart in James and remote desktop accessibility. Record this as a separate check
+from application/service startup. Repeat on a clean factory image and after a full cold boot;
+the reference test establishes software-reboot recovery only, not cold-power recovery.
+
 ## Later
 
 - **Profiles**: harbour / passage / night-watch layouts selected per device or by vessel mode
